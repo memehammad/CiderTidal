@@ -15,7 +15,8 @@ All patch options configured in **Morphe Manager** serve as your initial reset d
 | 5 | [M3 full player](#5-m3-full-player) | On | — |
 | 6 | [Song waveform seekbar](#6-song-waveform-seekbar) | On | M3 full player |
 | 7 | [Syllable-synced karaoke lyrics](#7-syllable-synced-karaoke-lyrics) | On | M3 full player |
-| 8 | [Seamless track transitions (Crossfade)](#8-seamless-track-transitions-crossfade) | On | — |
+| 8 | [Seamless track transitions (Crossfade · Legacy)](#8-seamless-track-transitions-crossfade--legacy) | On | — |
+| 8b | [Smart DJ transitions (AutoMix)](#8b-smart-dj-transitions-automix) | Off | — |
 | 9 | [Track swipe gestures](#9-track-swipe-gestures) | On | — |
 | 10 | [M3 homepage](#10-m3-homepage) | On | Material You dynamic theme |
 | 11 | [M3 playlist screen](#11-m3-playlist-screen) | On | Material You dynamic theme |
@@ -81,13 +82,28 @@ Upgrades full-screen lyrics with word-by-word karaoke sweep highlighting, gentle
 - `lyricsProgressiveBlur` (*Progressive blur on inactive lines*, default: `true`).
 - `lyricsBlurStrength` (*Lyrics blur intensity*, default: `"balanced"`) — `Balanced (Recommended)` (`balanced`), `Subtle` (`subtle`), or `Strong` (`strong`).
 
-### 8. Seamless track transitions (Crossfade)
-Unlocks dual-player Crossfade playback with configurable overlap (`0–12 s`), 4 audio fade curves, blend intensity (`0–100%`), optional gapless-album preservation, and an interactive full-screen **Crossfade** menu in Settings and the Now Playing menu.
+### 8. Seamless track transitions (Crossfade · Legacy)
+Classic dual-player volume-curve Crossfade playback with configurable overlap (`0–12 s`), 4 audio fade curves, blend intensity (`0–100%`), optional gapless-album preservation, and an interactive full-screen **Crossfade** menu in Settings and the Now Playing menu. Can be superseded by the optional **Smart DJ transitions (AutoMix)** patch.
 
 - `crossfadeDefaultSeconds` (*Default crossfade duration*, default: `5`) — `0` (`Off`), `2`, `3`, `4`, `5`, `6`, `8`, `10`, or `12` seconds.
 - `crossfadeDefaultCurve` (*Default transition curve*, default: `0`) — `Equal Power (Recommended)` (`0`), `Smooth S-Curve` (`1`), `Soft Dip` (`2`), or `DJ Blend` (`3`).
 - `crossfadeDefaultStrength` (*Default blend intensity*, default: `50`) — `Gentle (25%)` (`25`), `Balanced (50%, recommended)` (`50`), `Strong (75%)` (`75`), or `Maximum (100%)` (`100`).
 - `crossfadePreserveGaplessAlbums` (*Keep albums gapless by default*, default: `false`).
+
+### 8b. Smart DJ transitions (AutoMix)
+*(Optional — disabled by default)*
+
+Standalone dual-player DJ transition engine that upgrades transitions with real-time per-deck ExoPlayer PCM DSP (**Linkwitz-Riley EQ Bass-Swap**, sweeping resonant **HPF/LPF filters**, **Echo-Out delay tail**, and **soft-clip limiter**), silence/outro/intro trimming, dynamic blend durations, plus optional **Stage 2** (on-device BPM, beat-phase & Camelot Key analysis with ±6% tempo-sync) and **Stage 3** (Mid/Side DSP vocal isolation or optional local AI stem-server HTTP endpoint with automatic DSP fallback).
+
+- `smartDjMixStyle` (*Mix style*, default: `0`) — `Auto (Recommended)` (`0`), `Club Bass-Swap` (`1`), `Filter Sweep` (`2`), or `Echo-Out & Cut` (`3`).
+- `smartDjBaseDuration` (*Base transition duration*, default: `8`) — `4`, `6`, `8`, `10`, or `12` seconds.
+- `smartDjBassSwap` (*Stage 1 · EQ Bass-Swap & filter DSP*, default: `true`).
+- `smartDjSilenceTrim` (*Stage 1 · Silence & outro/intro trimming*, default: `true`).
+- `smartDjPreserveGaplessAlbums` (*Stage 1 · Keep albums gapless*, default: `true`).
+- `smartDjBeatKeyEngine` (*Stage 2 (Optional) · BPM & Camelot Key analysis*, default: `false`).
+- `smartDjTempoSync` (*Stage 2 (Optional) · Smooth Tempo-Sync (±6%)*, default: `false`).
+- `smartDjStemIsolationMode` (*Stage 3 (Optional) · Vocal & stem blending*, default: `0`) — `Off` (`0`), `DSP Vocal Isolation` (`1`), or `Local AI Stem Server` (`2`).
+- `smartDjLocalStemServerUrl` (*Stage 3 (Optional) · Local AI stem server URL*, default: `""`).
 
 ### 9. Track swipe gestures
 Adds spring-back left and right swipe actions to track rows across playlists, albums, search, and your library.
@@ -175,3 +191,17 @@ Introduces memory-aware Stale-While-Revalidate (SWR) caching and RAM LRUs for Dy
 - `cacheCoverPalettes` (*Instant cover palette cache*, default: `true`).
 - `cacheImageTuning` (*Coil image cache tuning*, default: `true`).
 - `cacheLyricsDisk` (*Persistent lyrics disk cache*, default: `true`).
+
+---
+
+## 16. Jam session (Shared Queue)
+*Default: **On*** · [Full setup & relay guide](JAM_SESSION.md)
+
+Adds Spotify-style **Jam Sessions** supporting both **zero-install Wi-Fi browser guests (Variant A)** and **App-to-App shared queues (Variant B)** over Wi-Fi auto-discovery or an optional `wss://` WebSocket relay.
+
+### Options
+- `jamHostDisplayName` (*Default Jam display name*, default: `""` — falls back to device model).
+- `jamAllowGuestPlaybackControl` (*Allow guests to control playback*, default: `false`).
+- `jamAllowGuestQueueEdit` (*Allow guests to remove any queue item*, default: `false` — guests can always remove their own added songs).
+- `jamRouteSwipesToJam` (*Route track swipes to Jam when guest*, default: `true`).
+- `jamRelayServerUrl` (*Internet relay URL (optional)*, default: `""`).

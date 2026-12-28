@@ -72,7 +72,8 @@ Download `MaterialTidal-patches-<version>.mpp` from [**GitHub Releases**](https:
 | [M3 full player](docs/PATCHES.md#5-m3-full-player) | On | Blurred cover backdrop, wavy seekbar, tablet two-pane layout & queue |
 | [Song waveform seekbar](docs/PATCHES.md#6-song-waveform-seekbar) | On | Animated audio waveform seekbar with scrub zoom & beat pulse |
 | [Syllable-synced karaoke lyrics](docs/PATCHES.md#7-syllable-synced-karaoke-lyrics) | On | Word-by-word karaoke sweep, lift physics & depth blur |
-| [Seamless track transitions (Crossfade)](docs/PATCHES.md#8-seamless-track-transitions-crossfade) | On | Dual-player Crossfade (`0–12 s`), 4 fade curves & gapless albums |
+| [Seamless track transitions (Crossfade · Legacy)](docs/PATCHES.md#8-seamless-track-transitions-crossfade--legacy) | On | Classic dual-player Crossfade (`0–12 s`), 4 fade curves & gapless albums |
+| [Smart DJ transitions (AutoMix)](docs/PATCHES.md#8b-smart-dj-transitions-automix) | Off | Per-deck EQ Bass-Swap, filter sweeps, Echo-Out, optional BPM/Key & vocal/stem DSP |
 | [Track swipe gestures](docs/PATCHES.md#9-track-swipe-gestures) | On | Spring-back left & right swipe actions on track rows |
 | [M3 homepage](docs/PATCHES.md#10-m3-homepage) | On | Expressive shortcuts, pull-to-refresh & optional promo removal |
 | [M3 playlist screen](docs/PATCHES.md#11-m3-playlist-screen) | On | Fading hero cover, adaptive Monet palette, pill buttons & rows |
@@ -80,6 +81,7 @@ Download `MaterialTidal-patches-<version>.mpp` from [**GitHub Releases**](https:
 | [M3 search](docs/PATCHES.md#13-m3-search) | On | Rounded search bars, frosted headers & Expressive browse cards |
 | [M3 bottom sheets & menus](docs/PATCHES.md#14-m3-bottom-sheets--menus) | On | Tap-anchored action popups, crisp vector icons, sheets & dialogs |
 | [Linn Majik DSM Wi-Fi playback](docs/PATCHES.md#15-linn-majik-dsm-wi-fi-playback) | Off | OpenHome Wi-Fi discovery & Lossless/Hi-Res FLAC streaming |
+| [Jam session (Shared Queue)](docs/PATCHES.md#16-jam-session-shared-queue) | On | Wi-Fi QR/browser Jam UI & App-to-App shared queue (LAN + relay) |
 
 ---
 
