@@ -92,8 +92,8 @@ Download `MaterialTidal-patches-<version>.mpp` from [**GitHub Releases**](https:
 | [M3 navbar & mini-player](docs/PATCHES.md#15-m3-navbar--mini-player) | Navigation | On | Floating split-pill dock, detached Search circle & swipeable mini-player |
 | [Song waveform seekbar](docs/PATCHES.md#5-song-waveform-seekbar) | Audio | On | Animated audio waveform seekbar with scrub zoom & live beat pulse |
 | [Syllable-synced karaoke lyrics](docs/PATCHES.md#6-syllable-synced-karaoke-lyrics) | Audio | On | Word-by-word karaoke sweep, lift physics, depth blur & community lyric fallback |
-| [Seamless track transitions (Crossfade · Legacy)](docs/PATCHES.md#7-seamless-track-transitions-crossfade--legacy) | Audio | off | Classic dual-player Crossfade (`0–12 s`), 4 fade curves & gapless albums |
-| [Smart DJ transitions (AutoMix)](docs/PATCHES.md#8-smart-dj-transitions-automix) | Audio | on | Per-deck EQ Bass-Swap, filter sweeps, Echo-Out, optional BPM/Key sync & stem blending |
+| [Seamless track transitions (Crossfade · Legacy)](docs/PATCHES.md#7-seamless-track-transitions-crossfade--legacy) | Audio | Off | Classic dual-player Crossfade (`0–12 s`), 4 fade curves & gapless albums |
+| [Smart DJ transitions (AutoMix)](docs/PATCHES.md#8-smart-dj-transitions-automix) | Audio | On | Per-deck EQ Bass-Swap, filter sweeps, Echo-Out, optional BPM/Key sync & stem blending |
 | [Track swipe gestures](docs/PATCHES.md#16-track-swipe-gestures) | Gestures | On | Spring-back left & right swipe actions on track rows |
 | [Jam session (Shared Queue)](docs/PATCHES.md#17-jam-session-shared-queue) | Integrations | On | QR/browser Jam UI & App-to-App shared queue over LAN or relay |
 | [Last.fm & ListenBrainz scrobbling](docs/PATCHES.md#18-lastfm--listenbrainz-scrobbling) | Integrations | On | Direct scrobbling with Now Playing updates & persistent offline queue |
