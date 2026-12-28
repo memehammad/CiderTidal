@@ -22,6 +22,8 @@ keystore.properties
 *.aab
 *.dex
 *.jar
+!gradle/wrapper/gradle-wrapper.jar
+patches/bin/
 *.mpp
 *.apks
 *.xapk
