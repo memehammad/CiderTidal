@@ -420,6 +420,9 @@ public final class ExpressiveMiniPlayerView extends View {
     }
 
     private static Bitmap fetchCoverBitmap(String resourceId) {
+        if (resourceId != null && resourceId.startsWith("file:")) {
+            return android.graphics.BitmapFactory.decodeFile(resourceId.substring(5));
+        }
         HttpURLConnection conn = null;
         try {
             String path = resourceId.trim().replace('-', '/');
@@ -750,6 +753,9 @@ public final class ExpressiveMiniPlayerView extends View {
     }
 
     public float getCurrentArtCornerRadiusPx() {
+        if (MaterialYouConfig.isCiderPlayerEnabled()) {
+            return 10f * density;
+        }
         float clampedMorph = Math.max(0f, Math.min(1f, playShapeMorph));
         return (22f * (1f - clampedMorph) + 15f * clampedMorph) * density;
     }
@@ -948,6 +954,19 @@ public final class ExpressiveMiniPlayerView extends View {
             canvas.rotate(swipeTiltDeg, cardRect.centerX(), cardRect.centerY());
         }
         canvas.scale(totalScale, totalScale, cardRect.centerX(), cardRect.centerY());
+
+        if (MaterialYouConfig.isCiderPlayerEnabled()) {
+            drawCiderMini(canvas, cardH, accentRgb, accentStrength);
+            if (layerSave != -1) {
+                canvas.restoreToCount(layerSave);
+            } else {
+                canvas.restore();
+            }
+            if ("Playing".equals(playState)) {
+                postInvalidateDelayed(500L);
+            }
+            return;
+        }
 
         // 1. Unified ExpressiveDockGlass pill (shadow + frosted fill + left cover glow + specular rim)
         ExpressiveDockGlass.drawGlassPill(
@@ -1176,6 +1195,117 @@ public final class ExpressiveMiniPlayerView extends View {
         } else {
             canvas.restore();
         }
+    }
+
+
+    // ===================== CiderTidal: Cider-style mini player =====================
+    private final Path ciderWavePath = new Path();
+    private final android.text.TextPaint ciderMiniTitle = new android.text.TextPaint(Paint.ANTI_ALIAS_FLAG);
+    private final android.text.TextPaint ciderMiniArtist = new android.text.TextPaint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint ciderStroke = new Paint(Paint.ANTI_ALIAS_FLAG);
+
+    private void drawCiderMini(Canvas canvas, float cardH, int accentRgb, float accentStrength) {
+        float d = density;
+        int tint = accentStrength > 0.01f ? accentRgb : 0xFF8A7A6E;
+        int bg = MaterialYouColorEngine.blendRgb(desaturate(tint, 0.45f), 0xFF262422, 0.55f);
+        int peach = MaterialYouColorEngine.blendRgb(tint, 0xFFFFFFFF, 0.80f);
+        int cream = MaterialYouColorEngine.blendRgb(tint, 0xFFFFFFFF, 0.86f);
+        int darkIcon = MaterialYouColorEngine.blendRgb(tint, 0xFF000000, 0.78f);
+        float r = cardRect.height() * 0.5f;
+
+        fillPaint.setStyle(Paint.Style.FILL);
+        fillPaint.setColor(0x40000000);
+        tempRect.set(cardRect.left, cardRect.top + 3f * d, cardRect.right, cardRect.bottom + 3f * d);
+        canvas.drawRoundRect(tempRect, r, r, fillPaint);
+        fillPaint.setColor(MaterialYouColorEngine.withAlpha(bg, 0xF2));
+        canvas.drawRoundRect(cardRect, r, r, fillPaint);
+
+        // Artwork: rounded square
+        float artSize = Math.min(46f * d, cardH - 12f * d);
+        float artLeft = cardRect.left + (cardH - artSize) * 0.5f;
+        float artTop = cardRect.top + (cardH - artSize) * 0.5f;
+        artRect.set(artLeft, artTop, artLeft + artSize, artTop + artSize);
+        float ar = 10f * d;
+        artClipPath.reset();
+        artClipPath.addRoundRect(artRect, ar, ar, Path.Direction.CW);
+        canvas.save();
+        canvas.clipPath(artClipPath);
+        fillPaint.setColor(MaterialYouColorEngine.getMiniPlayerArtworkFallbackBg());
+        canvas.drawRect(artRect, fillPaint);
+        if (previousBitmap != null && !previousBitmap.isRecycled() && artFadeAlpha < 0.99f) {
+            prevArtPaint.setAlpha(Math.round(255f * (1f - artFadeAlpha)));
+            canvas.drawBitmap(previousBitmap, null, artRect, prevArtPaint);
+        }
+        if (currentBitmap != null && !currentBitmap.isRecycled()) {
+            artPaint.setAlpha(Math.round(255f * Math.max(0f, Math.min(1f, artFadeAlpha))));
+            canvas.drawBitmap(currentBitmap, null, artRect, artPaint);
+        }
+        canvas.restore();
+
+        // Next (plain icon) and play (peach rounded square)
+        float nextW = 38f * d;
+        float playS = 42f * d;
+        float cy = cardRect.centerY();
+        nextBtnRect.set(cardRect.right - 6f * d - nextW, cy - 22f * d, cardRect.right - 6f * d, cy + 22f * d);
+        playBtnRect.set(nextBtnRect.left - 4f * d - playS, cy - playS * 0.5f, nextBtnRect.left - 4f * d, cy + playS * 0.5f);
+        fillPaint.setColor(peach);
+        canvas.drawRoundRect(playBtnRect, 12f * d, 12f * d, fillPaint);
+        float iconR = 7.2f * d;
+        if ("Playing".equals(playState)) {
+            drawPauseBars(canvas, playBtnRect.centerX(), cy, iconR, darkIcon);
+        } else {
+            drawPlayTriangle(canvas, playBtnRect.centerX() + 1f * d, cy, iconR, darkIcon);
+        }
+        drawSkipNextIcon(canvas, nextBtnRect.centerX(), cy, 6.6f * d, canSkipToNext ? 0xFFFFFFFF : 0x80FFFFFF);
+
+        // Title, artist, wave progress
+        float textLeft = artRect.right + 12f * d;
+        float textRight = playBtnRect.left - 12f * d;
+        float maxW = Math.max(24f * d, textRight - textLeft);
+        ciderMiniTitle.setTextSize(15f * d);
+        ciderMiniTitle.setTypeface(android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL));
+        ciderMiniTitle.setColor(0xFFFFFFFF);
+        ciderMiniArtist.setTextSize(13f * d);
+        ciderMiniArtist.setColor(0xB3FFFFFF);
+        String t = android.text.TextUtils.ellipsize(title, ciderMiniTitle, maxW, android.text.TextUtils.TruncateAt.END).toString();
+        String a = android.text.TextUtils.ellipsize(artist, ciderMiniArtist, maxW, android.text.TextUtils.TruncateAt.END).toString();
+        float top = cardRect.top;
+        canvas.drawText(t, textLeft, top + cardH * 0.36f, ciderMiniTitle);
+        canvas.drawText(a, textLeft, top + cardH * 0.36f + 16f * d, ciderMiniArtist);
+
+        float prog = ExpressivePlayerView.sLastProgress;
+        float waveY = top + cardH * 0.36f + 27f * d;
+        if (waveY + 4f * d < cardRect.bottom) {
+            float split = prog < 0f ? maxW : textLeft + maxW * Math.max(0f, Math.min(1f, prog)) - textLeft;
+            ciderStroke.setStyle(Paint.Style.STROKE);
+            ciderStroke.setStrokeCap(Paint.Cap.ROUND);
+            ciderStroke.setStrokeWidth(2.4f * d);
+            ciderStroke.setColor(MaterialYouColorEngine.withAlpha(cream, 0x70));
+            if (split < maxW - 2f * d) {
+                canvas.drawLine(textLeft + split + 3f * d, waveY, textLeft + maxW, waveY, ciderStroke);
+            }
+            if (split > 2f * d) {
+                ciderStroke.setColor(cream);
+                ciderWavePath.reset();
+                float wl = 10f * d;
+                float amp = 2.6f * d;
+                ciderWavePath.moveTo(textLeft, waveY);
+                for (float x = 1.5f * d; x < split; x += 1.5f * d) {
+                    float taper = Math.min(1f, (split - x) / (6f * d));
+                    ciderWavePath.lineTo(textLeft + x, waveY - amp * taper * (float) Math.sin(x / wl * Math.PI * 2));
+                }
+                canvas.drawPath(ciderWavePath, ciderStroke);
+            }
+        }
+    }
+
+    private static int desaturate(int rgb, float amount) {
+        int rr = (rgb >> 16) & 0xFF, gg = (rgb >> 8) & 0xFF, bb = rgb & 0xFF;
+        int l = Math.round(rr * 0.3f + gg * 0.59f + bb * 0.11f);
+        return 0xFF000000
+                | (Math.round(rr + (l - rr) * amount) << 16)
+                | (Math.round(gg + (l - gg) * amount) << 8)
+                | Math.round(bb + (l - bb) * amount);
     }
 
     private void drawSwipeActionPreviewPill(

@@ -251,6 +251,8 @@ public final class ExpressivePlayerView extends View {
     private String durationTime = "00:00";
     private String sourceName = "";
     private float serverProgress = 0f;
+    /** Last known playback progress (0..1), shared with the Cider mini player. */
+    public static volatile float sLastProgress = -1f;
     private boolean isExplicit;
     private boolean isShuffleOn;
     private boolean isNextEnabled = true;
@@ -1794,6 +1796,7 @@ public final class ExpressivePlayerView extends View {
         this.sourceName = safeSource;
         if (!isScrubbing && SystemClock.uptimeMillis() >= scrubHoldUntilMs) {
             this.serverProgress = Math.max(0f, Math.min(1f, newProgress));
+            if (!isPreviewInstance) sLastProgress = this.serverProgress;
         }
         this.isExplicit = newIsExplicit;
         this.isShuffleOn = newIsShuffleOn;
