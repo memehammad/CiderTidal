@@ -114,7 +114,7 @@ public final class ExpressiveProgressiveBlurOverlayView extends View {
             }
             Context ctx = activity;
             Resources res = ctx.getResources();
-            String pkg = ctx.getPackageName();
+            String pkg = dev.materialtidal.extension.tidal.util.ResPkg.get(ctx);
             int scaffoldId = res.getIdentifier("appScaffold", "id", pkg);
             int coordId = res.getIdentifier("coordinatorLayout", "id", pkg);
             if (scaffoldId == 0 || coordId == 0) {
@@ -138,7 +138,7 @@ public final class ExpressiveProgressiveBlurOverlayView extends View {
         try {
             Context ctx = descendant.getContext();
             Resources res = ctx.getResources();
-            String pkg = ctx.getPackageName();
+            String pkg = dev.materialtidal.extension.tidal.util.ResPkg.get(ctx);
             int scaffoldId = res.getIdentifier("appScaffold", "id", pkg);
             int coordId = res.getIdentifier("coordinatorLayout", "id", pkg);
             if (scaffoldId == 0 || coordId == 0) {

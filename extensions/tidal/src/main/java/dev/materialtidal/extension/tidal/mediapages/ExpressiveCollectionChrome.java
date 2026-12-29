@@ -500,7 +500,7 @@ final class ExpressiveCollectionChrome {
         }
         try {
             Resources res = ctx.getResources();
-            int id = res.getIdentifier(name, "drawable", ctx.getPackageName());
+            int id = res.getIdentifier(name, "drawable", dev.materialtidal.extension.tidal.util.ResPkg.get(ctx));
             if (id != 0) {
                 Drawable d = res.getDrawable(id, ctx.getTheme());
                 if (d != null) {
@@ -518,7 +518,7 @@ final class ExpressiveCollectionChrome {
         }
         try {
             Resources res = ctx.getResources();
-            int id = res.getIdentifier(name, "string", ctx.getPackageName());
+            int id = res.getIdentifier(name, "string", dev.materialtidal.extension.tidal.util.ResPkg.get(ctx));
             if (id != 0) {
                 CharSequence text = res.getText(id);
                 if (text != null && text.length() > 0) {

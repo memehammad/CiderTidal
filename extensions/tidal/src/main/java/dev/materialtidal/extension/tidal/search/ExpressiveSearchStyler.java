@@ -487,7 +487,7 @@ public final class ExpressiveSearchStyler {
             if (isHistory) {
                 if (iv.getDrawable() instanceof SearchSuggestionIconDrawable) {
                     int historyResId = ctx.getResources().getIdentifier(
-                            "ic_search_suggestion_history", "drawable", ctx.getPackageName());
+                            "ic_search_suggestion_history", "drawable", dev.materialtidal.extension.tidal.util.ResPkg.get(ctx));
                     if (historyResId != 0) {
                         iv.setImageResource(historyResId);
                     }

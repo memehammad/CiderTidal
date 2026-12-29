@@ -372,7 +372,7 @@ public final class ExpressiveMediaStyleKit {
         if (ctx == null || name == null) {
             return 0;
         }
-        return ctx.getResources().getIdentifier(name, "id", ctx.getPackageName());
+        return ctx.getResources().getIdentifier(name, "id", dev.materialtidal.extension.tidal.util.ResPkg.get(ctx));
     }
 
     public static float resolveStatusBarInsetPx(View rootView, float density) {
@@ -1455,7 +1455,7 @@ public final class ExpressiveMediaStyleKit {
         if (ctx == null) {
             return 0;
         }
-        String pkg = ctx.getPackageName();
+        String pkg = dev.materialtidal.extension.tidal.util.ResPkg.get(ctx);
         if (pkg != null && pkg.equals(cachedTitlePkg)) {
             return cachedIdTitle;
         }
@@ -1468,7 +1468,7 @@ public final class ExpressiveMediaStyleKit {
         if (ctx == null) {
             return 0;
         }
-        String pkg = ctx.getPackageName();
+        String pkg = dev.materialtidal.extension.tidal.util.ResPkg.get(ctx);
         if (pkg != null && pkg.equals(cachedListFormatPkg)) {
             return cachedIdListFormat;
         }
@@ -2427,7 +2427,7 @@ public final class ExpressiveMediaStyleKit {
         if (ctx == null) {
             return 0;
         }
-        String pkg = ctx.getPackageName();
+        String pkg = dev.materialtidal.extension.tidal.util.ResPkg.get(ctx);
         if (pkg != null && pkg.equals(cachedDlSpacePkg)) {
             return cachedIdDlSpace;
         }

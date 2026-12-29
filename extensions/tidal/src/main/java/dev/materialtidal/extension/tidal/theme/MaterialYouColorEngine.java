@@ -1159,7 +1159,7 @@ public final class MaterialYouColorEngine {
             if (app != null && appContext == null) {
                 appContext = app;
             }
-            String pkg = ctx.getPackageName();
+            String pkg = dev.materialtidal.extension.tidal.util.ResPkg.get(ctx);
             Resources res = ctx.getResources();
             if (res != null && pkg != null && (!pkg.equals(cachedIdsPackage) || cachedFragmentContainerId == 0)) {
                 cachedContainerId = res.getIdentifier("container", "id", pkg);

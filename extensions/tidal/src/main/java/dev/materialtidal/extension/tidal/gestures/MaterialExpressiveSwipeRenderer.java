@@ -200,7 +200,7 @@ final class MaterialExpressiveSwipeRenderer {
 
     private static Drawable loadTidalIcon(Context ctx, String name) {
         try {
-            int resId = ctx.getResources().getIdentifier(name, "drawable", ctx.getPackageName());
+            int resId = ctx.getResources().getIdentifier(name, "drawable", dev.materialtidal.extension.tidal.util.ResPkg.get(ctx));
             if (resId == 0) {
                 return null;
             }

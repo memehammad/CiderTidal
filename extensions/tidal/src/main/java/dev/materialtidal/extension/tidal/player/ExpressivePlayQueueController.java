@@ -4263,7 +4263,7 @@ final class ExpressivePlayQueueController {
 
     private Drawable themedIcon(String name) {
         try {
-            int id = context.getResources().getIdentifier(name, "drawable", context.getPackageName());
+            int id = context.getResources().getIdentifier(name, "drawable", dev.materialtidal.extension.tidal.util.ResPkg.get(context));
             if (id != 0) {
                 Drawable d = context.getDrawable(id);
                 return d != null ? d.mutate() : null;

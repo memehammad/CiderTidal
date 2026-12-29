@@ -15,7 +15,7 @@ on:
       - main
 
 permissions:
-  contents: read
+  contents: write
   packages: read
 
 concurrency:
@@ -54,7 +54,7 @@ jobs:
         run: |
           set -euo pipefail
           chmod +x gradlew
-          ./gradlew :patches:buildAndroid :patches:verifyLinnProtocol :patches:generatePatchesList copyMppToDist --no-daemon --stacktrace
+          ./gradlew :patches:buildAndroid :patches:verifyLinnProtocol :patches:generatePatchesList copyMppToDist --no-daemon --stacktrace 2>&1 | tee build.log; test ${PIPESTATUS[0]} -eq 0
           if ! compgen -G "dist/MaterialTidal-patches-*.mpp" > /dev/null; then
             echo "::error::No dist/MaterialTidal-patches-*.mpp artifact was generated."
             exit 1
@@ -72,3 +72,17 @@ jobs:
           path: dist/MaterialTidal-patches-*.mpp
           if-no-files-found: error
           retention-days: 14
+
+      - name: Push log to ci-logs branch
+        if: always() && github.event_name == 'push'
+        run: |
+          git config user.name ci; git config user.email ci@users.noreply.github.com
+          cp build.log /tmp/build.log 2>/dev/null || echo "no log" > /tmp/build.log
+          echo "${{ job.status }} run=${{ github.run_id }} sha=${{ github.sha }}" > /tmp/status.txt
+          git fetch origin ci-logs || true
+          git checkout -B ci-logs origin/ci-logs 2>/dev/null || git checkout --orphan ci-logs
+          git rm -rq --cached . 2>/dev/null || true
+          cp /tmp/build.log /tmp/status.txt .
+          git add -f build.log status.txt
+          git commit -qm "log ${{ github.run_id }}" || true
+          git push -q origin ci-logs

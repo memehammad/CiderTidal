@@ -979,7 +979,7 @@ final class ExpressiveWidgetRenderer {
         if (cached != null) {
             return cached;
         }
-        int id = ctx.getResources().getIdentifier(name, defType, ctx.getPackageName());
+        int id = ctx.getResources().getIdentifier(name, defType, dev.materialtidal.extension.tidal.util.ResPkg.get(ctx));
         if (id != 0) {
             RES_ID_CACHE.put(key, id);
         }

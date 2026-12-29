@@ -6506,7 +6506,7 @@ public final class ExpressivePlayerView extends View {
         };
         try {
             android.content.res.Resources res = ctx.getResources();
-            String pkg = ctx.getPackageName();
+            String pkg = dev.materialtidal.extension.tidal.util.ResPkg.get(ctx);
             for (String name : names) {
                 ICON_RES_ID_CACHE.computeIfAbsent(name, n -> res.getIdentifier(n, "drawable", pkg));
             }
@@ -6521,7 +6521,7 @@ public final class ExpressivePlayerView extends View {
             if (cachedId != null) {
                 resId = cachedId;
             } else {
-                resId = ctx.getResources().getIdentifier(name, "drawable", ctx.getPackageName());
+                resId = ctx.getResources().getIdentifier(name, "drawable", dev.materialtidal.extension.tidal.util.ResPkg.get(ctx));
                 ICON_RES_ID_CACHE.put(name, resId);
             }
             if (resId == 0) {

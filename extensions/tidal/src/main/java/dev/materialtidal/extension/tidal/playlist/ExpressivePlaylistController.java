@@ -152,7 +152,7 @@ final class ExpressivePlaylistController implements ExpressivePlaylistBridge.Acc
     }
 
     private static void ensureIds(Context ctx) {
-        String pkg = ctx.getPackageName();
+        String pkg = dev.materialtidal.extension.tidal.util.ResPkg.get(ctx);
         if (pkg != null && pkg.equals(cachedPkg)) {
             return;
         }

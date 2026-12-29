@@ -351,7 +351,7 @@ public final class CrossfadeTidalBridge {
             return 0;
         }
         try {
-            return app.getResources().getIdentifier(name, defType, app.getPackageName());
+            return app.getResources().getIdentifier(name, defType, dev.materialtidal.extension.tidal.util.ResPkg.get(app));
         } catch (Throwable ignored) {
             return 0;
         }

@@ -302,7 +302,7 @@ public final class JamTidalBridge {
         Context ctx = getSafeContext();
         if (ctx == null) return 0;
         try {
-            return ctx.getResources().getIdentifier(name, defType, ctx.getPackageName());
+            return ctx.getResources().getIdentifier(name, defType, dev.materialtidal.extension.tidal.util.ResPkg.get(ctx));
         } catch (Throwable ignored) {
             return 0;
         }

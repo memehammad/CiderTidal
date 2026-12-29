@@ -251,7 +251,7 @@ public final class JamForegroundService extends Service {
 
     private int resolveSmallIcon() {
         try {
-            int id = getResources().getIdentifier("ic_broadcast_audio", "drawable", getPackageName());
+            int id = getResources().getIdentifier("ic_broadcast_audio", "drawable", dev.materialtidal.extension.tidal.util.ResPkg.get(this));
             if (id != 0) {
                 return id;
             }

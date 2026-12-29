@@ -1167,7 +1167,7 @@ final class ExpressiveBottomSheetStyler {
         if (ctx == null) {
             return;
         }
-        String pkg = ctx.getPackageName();
+        String pkg = dev.materialtidal.extension.tidal.util.ResPkg.get(ctx);
         Resources res = ctx.getResources();
         if (res == null || pkg == null) {
             return;

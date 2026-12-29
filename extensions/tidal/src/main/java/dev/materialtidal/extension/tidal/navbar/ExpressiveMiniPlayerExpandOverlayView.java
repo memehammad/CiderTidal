@@ -104,7 +104,7 @@ public final class ExpressiveMiniPlayerExpandOverlayView extends View {
         try {
             Context ctx = miniPlayer.getContext();
             Resources res = ctx.getResources();
-            String pkg = ctx.getPackageName();
+            String pkg = dev.materialtidal.extension.tidal.util.ResPkg.get(ctx);
             int scaffoldId = res.getIdentifier("appScaffold", "id", pkg);
             int coordId = res.getIdentifier("coordinatorLayout", "id", pkg);
 
