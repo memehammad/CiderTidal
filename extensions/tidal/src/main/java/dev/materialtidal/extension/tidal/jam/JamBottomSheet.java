@@ -2941,7 +2941,7 @@ public final class JamBottomSheet {
                 boolean isHost = "host".equals(p.role);
                 String roleStr = isHost
                         ? "Host"
-                        : ("app".equals(p.clientType) ? "MaterialTidal" : (de ? "Browser" : "Web"));
+                        : ("app".equals(p.clientType) ? "Cider" : (de ? "Browser" : "Web"));
                 TextView rolePill = new TextView(ctx);
                 rolePill.setText(roleStr);
                 rolePill.setTextColor(isHost ? pal.onPrimaryContainer : pal.onSurfaceVar);

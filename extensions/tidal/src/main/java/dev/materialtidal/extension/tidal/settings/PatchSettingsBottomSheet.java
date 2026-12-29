@@ -123,6 +123,9 @@ public final class PatchSettingsBottomSheet {
             PatchSettingsPrefs.OPT_BLUR_INTENSITY,
     };
     private static final int[] OPT_IDS_PLAYER_NOW = {
+            PatchSettingsPrefs.OPT_CIDER_PLAYER,
+            PatchSettingsPrefs.OPT_CIDER_BACKDROP,
+            PatchSettingsPrefs.OPT_CIDER_SHOW_QUALITY,
             PatchSettingsPrefs.OPT_PLAYER_COLOR_STYLE,
             PatchSettingsPrefs.OPT_PLAYER_COVER_SWIPE,
             PatchSettingsPrefs.OPT_PLAYER_SQUIGGLY_SEEKBAR,
@@ -1124,6 +1127,45 @@ public final class PatchSettingsBottomSheet {
         }
 
         private void populatePlayerNowPage() {
+            addSectionHeader("Cider");
+            List<View> ciderGroup = new ArrayList<>();
+            ciderGroup.add(createToggleRow(
+                    PatchSettingsIcons.ICON_PALETTE,
+                    de ? "Cider-Player" : "Cider player",
+                    de ? "Cover bis zum Rand, verbundene Steuerung, \"Aus\"-Leiste"
+                            : "Edge-to-edge artwork, connected controls, Playing-from bar",
+                    MaterialYouConfig::isCiderPlayerEnabled,
+                    v -> PatchSettingsPrefs.setBoolean(PatchSettingsPrefs.OPT_CIDER_PLAYER, v),
+                    RELOAD_NONE,
+                    false,
+                    null
+            ));
+            ciderGroup.add(createChoiceRow(
+                    PatchSettingsIcons.ICON_PALETTE,
+                    de ? "Hintergrund" : "Backdrop",
+                    null,
+                    new Choice[]{
+                            new Choice(MaterialYouConfig.CIDER_BACKDROP_BLEED, de ? "Cover bis zum Rand" : "Artwork bleed"),
+                            new Choice(MaterialYouConfig.CIDER_BACKDROP_BLUR, de ? "Unscharfes Cover" : "Blurred artwork"),
+                            new Choice(MaterialYouConfig.CIDER_BACKDROP_TINT, de ? "Cover-Farbe" : "Cover tint"),
+                    },
+                    MaterialYouConfig::getCiderBackdrop,
+                    v -> PatchSettingsPrefs.setInt(PatchSettingsPrefs.OPT_CIDER_BACKDROP, v),
+                    RELOAD_NONE,
+                    false
+            ));
+            ciderGroup.add(createToggleRow(
+                    PatchSettingsIcons.ICON_SQUIGGLY,
+                    de ? "Audioqualität anzeigen" : "Show audio quality",
+                    de ? "Unter der Fortschrittsleiste" : "Below the seekbar",
+                    MaterialYouConfig::isCiderShowQualityEnabled,
+                    v -> PatchSettingsPrefs.setBoolean(PatchSettingsPrefs.OPT_CIDER_SHOW_QUALITY, v),
+                    RELOAD_NONE,
+                    false,
+                    null
+            ));
+            addGroupedSection(ciderGroup);
+
             addSectionHeader(de ? "Darstellung" : "Visuals");
             List<View> lookGroup = new ArrayList<>();
             lookGroup.add(createChoiceRow(
@@ -3542,7 +3584,7 @@ public final class PatchSettingsBottomSheet {
         private String getPageTitle(int pageId) {
             switch (pageId) {
                 case PAGE_ROOT:
-                    return "MaterialTidal";
+                    return "CiderTidal";
                 case PAGE_THEME_COLORS:
                     return de ? "Design & Monet" : "Theme & Monet";
                 case PAGE_THEME_GLASS:
@@ -3582,7 +3624,7 @@ public final class PatchSettingsBottomSheet {
                 case PAGE_PERFORMANCE_CACHE:
                     return de ? "Leistung & Caching" : "Performance & Caching";
                 default:
-                    return "MaterialTidal";
+                    return "CiderTidal";
             }
         }
 
@@ -4088,7 +4130,7 @@ public final class PatchSettingsBottomSheet {
         topBar.addView(backBtn, backLp);
 
         TextView titleTv = new TextView(ctx);
-        titleTv.setText("MaterialTidal");
+        titleTv.setText("CiderTidal");
         titleTv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 19.5f);
         titleTv.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
         titleTv.setMaxLines(1);

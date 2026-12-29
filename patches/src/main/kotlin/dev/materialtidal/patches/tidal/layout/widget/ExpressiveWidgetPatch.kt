@@ -811,7 +811,7 @@ private fun applyWidgetResources() {
                         android:fontFamily="sans-serif-medium"
                         android:includeFontPadding="false"
                         android:maxLines="1"
-                        android:text="MaterialTidal"
+                        android:text="Cider"
                         android:textColor="@android:color/system_neutral1_50"
                         android:textSize="14sp"
                         android:textStyle="bold" />
@@ -888,7 +888,7 @@ private fun applyWidgetResources() {
                         android:fontFamily="sans-serif-medium"
                         android:includeFontPadding="false"
                         android:maxLines="1"
-                        android:text="MaterialTidal"
+                        android:text="Cider"
                         android:textColor="@android:color/system_neutral1_50"
                         android:textSize="14sp"
                         android:textStyle="bold" />
@@ -984,7 +984,7 @@ private fun applyWidgetResources() {
                             android:fontFamily="sans-serif-medium"
                             android:includeFontPadding="false"
                             android:maxLines="1"
-                            android:text="MaterialTidal"
+                            android:text="Cider"
                             android:textColor="@android:color/system_neutral1_50"
                             android:textSize="15sp"
                             android:textStyle="bold" />
@@ -1093,7 +1093,7 @@ private fun applyWidgetResources() {
                             android:fontFamily="sans-serif-medium"
                             android:includeFontPadding="false"
                             android:maxLines="1"
-                            android:text="MaterialTidal"
+                            android:text="Cider"
                             android:textColor="@android:color/system_neutral1_50"
                             android:textSize="16sp"
                             android:textStyle="bold" />
@@ -1187,7 +1187,7 @@ private fun applyWidgetResources() {
                     android:fontFamily="sans-serif-medium"
                     android:includeFontPadding="false"
                     android:maxLines="1"
-                    android:text="MaterialTidal"
+                    android:text="Cider"
                     android:textColor="@android:color/system_neutral1_50"
                     android:textSize="14sp"
                     android:textStyle="bold" />
@@ -1272,7 +1272,7 @@ private fun applyWidgetResources() {
                         android:fontFamily="sans-serif-medium"
                         android:includeFontPadding="false"
                         android:maxLines="1"
-                        android:text="MaterialTidal"
+                        android:text="Cider"
                         android:textColor="@android:color/system_neutral1_50"
                         android:textSize="16sp"
                         android:textStyle="bold" />
@@ -1356,7 +1356,7 @@ private fun applyWidgetResources() {
                         android:fontFamily="sans-serif-medium"
                         android:includeFontPadding="false"
                         android:maxLines="1"
-                        android:text="MaterialTidal"
+                        android:text="Cider"
                         android:textColor="@android:color/system_neutral1_50"
                         android:textSize="14sp"
                         android:textStyle="bold" />
@@ -1439,7 +1439,7 @@ private fun applyWidgetResources() {
                             android:fontFamily="sans-serif-medium"
                             android:includeFontPadding="false"
                             android:maxLines="1"
-                            android:text="MaterialTidal"
+                            android:text="Cider"
                             android:textColor="@android:color/system_neutral1_50"
                             android:textSize="15sp"
                             android:textStyle="bold" />

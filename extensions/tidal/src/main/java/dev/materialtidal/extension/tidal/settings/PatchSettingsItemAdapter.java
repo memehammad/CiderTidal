@@ -30,7 +30,7 @@ public final class PatchSettingsItemAdapter {
     public void refreshImpl() {
         boolean de = isGermanLocale();
         int modified = PatchSettingsPrefs.getModifiedCount();
-        String title = "MaterialTidal";
+        String title = "CiderTidal";
         String subtitle = de
                 ? "Patch-Einstellungen · Design, Player, Gesten & mehr"
                 : "Patch settings · Theme, Player, Gestures & more";
