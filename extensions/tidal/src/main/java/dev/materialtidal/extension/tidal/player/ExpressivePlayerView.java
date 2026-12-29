@@ -4822,13 +4822,18 @@ public final class ExpressivePlayerView extends View {
     }
 
     private void drawCiderHeader(Canvas canvas) {
+        // Drawn from drawCiderCover so it sits on top of the artwork
+    }
+
+    private void drawCiderHandle(Canvas canvas, float alpha) {
+        if (alpha <= 0.01f) return;
         float hw = 22f * density;
         float hh = 5f * density;
         float cy = collapseRect.top + 14f * density;
         float s = 1f - 0.12f * buttonPress[HIT_COLLAPSE];
         ciderRect.set(collapseRect.centerX() - hw * s, cy - hh * 0.5f, collapseRect.centerX() + hw * s, cy + hh * 0.5f);
         fillPaint.setStyle(Paint.Style.FILL);
-        fillPaint.setColor(0x99FFFFFF);
+        fillPaint.setColor(MaterialYouColorEngine.withAlpha(0xFFFFFFFF, Math.round(0x99 * alpha)));
         canvas.drawRoundRect(ciderRect, hh * 0.5f, hh * 0.5f, fillPaint);
     }
 
@@ -4898,6 +4903,7 @@ public final class ExpressivePlayerView extends View {
         }
         canvas.restoreToCount(layer);
         canvas.restore();
+        drawCiderHandle(canvas, 1f - smoothstep(0f, 0.55f, lyricsReveal));
     }
 
     private void drawCiderTrackInfo(Canvas canvas) {
