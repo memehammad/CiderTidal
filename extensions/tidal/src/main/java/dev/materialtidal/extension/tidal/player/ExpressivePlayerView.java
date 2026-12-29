@@ -1207,6 +1207,7 @@ public final class ExpressivePlayerView extends View {
 
     private static String makePaletteKey(String resourceId) {
         return resourceId + "#" + MaterialYouConfig.getPlayerColorStyle()
+                + (MaterialYouConfig.isCiderPlayerEnabled() ? "#cider" : "")
                 + (MaterialYouColorEngine.isLightMode() ? "#L" : "#D");
     }
 
@@ -2578,6 +2579,9 @@ public final class ExpressivePlayerView extends View {
     }
 
     private static Bitmap fetchCoverBitmap(String resourceId) {
+        if (resourceId != null && resourceId.startsWith("file:")) {
+            return BitmapFactory.decodeFile(resourceId.substring(5));
+        }
         HttpURLConnection conn = null;
         try {
             String path = resourceId.trim().replace('-', '/');
@@ -2787,7 +2791,7 @@ public final class ExpressivePlayerView extends View {
         }
 
         PlayerPalette pal = buildPaletteForHsl(domHue, domSat, avgLuma, style);
-        if (secondHue >= 0f && secondScore > bestW * 0.18f) {
+        if (secondHue >= 0f && secondScore > bestW * 0.18f && !MaterialYouConfig.isCiderPlayerEnabled()) {
             // Harmonize center play/pause squircle with cover's own secondary accent
             if (style == MaterialYouConfig.PLAYER_STYLE_DARK_BLUR && MaterialYouColorEngine.isLightMode()) {
                 pal.centerPlayBg = hslToRgb(secondHue, 0.58f, 0.36f);
@@ -2801,6 +2805,9 @@ public final class ExpressivePlayerView extends View {
     }
 
     private static PlayerPalette buildPaletteForHsl(float hue, float sat, float avgLuma, int style) {
+        if (MaterialYouConfig.isCiderPlayerEnabled()) {
+            return buildCiderPalette(hue, sat);
+        }
         PlayerPalette p = new PlayerPalette();
         float compHue = (hue + 48f) % 360f;
 
@@ -4526,8 +4533,9 @@ public final class ExpressivePlayerView extends View {
 
         float endCx = targetOffX + coverRect.centerX();
         float endCy = targetOffY + coverRect.centerY();
-        float endW = coverRect.width() * coverScale;
-        float endH = coverRect.height() * coverScale;
+        float endScale = (isCiderMode() && ciderBleedActive) ? 1f : coverScale;
+        float endW = coverRect.width() * endScale;
+        float endH = coverRect.height() * endScale;
 
         float curCx = startCx + (endCx - startCx) * artX_T;
         float curCy = startCy + (endCy - startCy) * artY_T;
@@ -4544,9 +4552,16 @@ public final class ExpressivePlayerView extends View {
 
         float clampedCornerMorph = Math.max(0f, Math.min(1f, coverCornerMorph));
         float endArtRadius = (34f * (1f - clampedCornerMorph) + 24f * clampedCornerMorph) * density;
+        boolean ciderArt = isCiderMode();
+        if (ciderArt) {
+            endArtRadius = ciderBleedActive ? 0f : 10f * density;
+        }
         float curArtRadius = startArtRadius * (1f - artSizeT) + endArtRadius * artSizeT;
 
         float shadowFrac = smoothstep(0.05f, 0.75f, p);
+        if (ciderArt && ciderBleedActive) {
+            shadowFrac *= (1f - smoothstep(0.5f, 0.95f, p));
+        }
         int baseShadowAlpha = (activePalette.shadowBase >>> 24) & 0xFF;
         int morphedShadow = MaterialYouColorEngine.withAlpha(
                 activePalette.shadowBase, Math.round(baseShadowAlpha * shadowFrac));
@@ -4567,9 +4582,15 @@ public final class ExpressivePlayerView extends View {
         if ((coverBmp == null || coverBmp.isRecycled()) && miniPlayer != null) {
             coverBmp = miniPlayer.getCurrentArtworkBitmap();
         }
+        float ciderFade = (ciderArt && ciderBleedActive) ? smoothstep(0.35f, 0.95f, p) : 0f;
+        int artLayer = ciderFade > 0.01f ? canvas.saveLayer(tempRect, null) : -1;
         if (coverBmp != null && !coverBmp.isRecycled()) {
             bitmapPaint.setAlpha(255);
             canvas.drawBitmap(coverBmp, null, tempRect, bitmapPaint);
+        }
+        if (artLayer >= 0) {
+            applyCiderArtFade(canvas, tempRect, ciderFade);
+            canvas.restoreToCount(artLayer);
         }
         canvas.restore();
 
@@ -4781,9 +4802,7 @@ public final class ExpressivePlayerView extends View {
         fillPaint.setColor(MaterialYouColorEngine.withAlpha(dark, Math.round(255f * a)));
         canvas.drawRect(0f, 0f, w, h, fillPaint);
 
-        Bitmap blur = (currentBlurredBitmap != null && !currentBlurredBitmap.isRecycled())
-                ? currentBlurredBitmap
-                : ((prevBlurredBitmap != null && !prevBlurredBitmap.isRecycled()) ? prevBlurredBitmap : null);
+        Bitmap blur = ciderBlurBitmap();
         int backdrop = MaterialYouConfig.getCiderBackdrop();
         blurBitmapPaint.setColorFilter(null);
         if (blur != null) {
@@ -4886,24 +4905,71 @@ public final class ExpressivePlayerView extends View {
         // Bleed: fade the bottom of the artwork into the mirrored blur
         float fade = bleed ? (1f - lr) : 0f;
         if (fade > 0.01f) {
-            float fTop = activeCoverRect.top + activeCoverRect.height() * 0.66f;
-            float fBot = activeCoverRect.bottom;
-            if (ciderFadeShader == null || fTop != ciderFadeShaderTop || fBot != ciderFadeShaderBottom) {
-                ciderFadeShaderTop = fTop;
-                ciderFadeShaderBottom = fBot;
-                ciderFadeShader = new LinearGradient(0f, fTop, 0f, fBot,
-                        new int[]{0x00000000, 0x9A000000, 0xFF000000}, new float[]{0f, 0.55f, 1f},
-                        Shader.TileMode.CLAMP);
-            }
-            ciderFadePaint.setShader(ciderFadeShader);
-            ciderFadePaint.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.DST_OUT));
-            ciderFadePaint.setAlpha(Math.round(255f * fade));
-            canvas.drawRect(activeCoverRect.left, fTop, activeCoverRect.right, fBot + 1f, ciderFadePaint);
-            ciderFadePaint.setXfermode(null);
+            applyCiderArtFade(canvas, activeCoverRect, fade);
         }
         canvas.restoreToCount(layer);
         canvas.restore();
         drawCiderHandle(canvas, 1f - smoothstep(0f, 0.55f, lyricsReveal));
+    }
+
+    /** Erases the lower third of the artwork in the current layer so it melts into the backdrop. */
+    private void applyCiderArtFade(Canvas canvas, RectF art, float amount) {
+        float fTop = art.top + art.height() * 0.62f;
+        float fBot = art.bottom;
+        if (ciderFadeShader == null || fTop != ciderFadeShaderTop || fBot != ciderFadeShaderBottom) {
+            ciderFadeShaderTop = fTop;
+            ciderFadeShaderBottom = fBot;
+            ciderFadeShader = new LinearGradient(0f, fTop, 0f, fBot,
+                    new int[]{0x00000000, 0x80000000, 0xFF000000}, new float[]{0f, 0.5f, 1f},
+                    Shader.TileMode.CLAMP);
+        }
+        ciderFadePaint.setShader(ciderFadeShader);
+        ciderFadePaint.setXfermode(CIDER_DST_OUT);
+        ciderFadePaint.setAlpha(Math.round(255f * Math.max(0f, Math.min(1f, amount))));
+        canvas.drawRect(art.left - 1f, fTop, art.right + 1f, fBot + 2f, ciderFadePaint);
+        ciderFadePaint.setXfermode(null);
+        ciderFadePaint.setShader(null);
+    }
+
+    private static final PorterDuffXfermode CIDER_DST_OUT = new PorterDuffXfermode(PorterDuff.Mode.DST_OUT);
+
+    private static PlayerPalette buildCiderPalette(float hue, float sat) {
+        PlayerPalette p = new PlayerPalette();
+        p.blurWashColor = MaterialYouColorEngine.withAlpha(hslToRgb(hue, Math.min(0.55f, sat * 0.6f), 0.24f), 0x86);
+        p.primaryDeep = 0xFFFFFFFF;
+        p.secondaryText = 0xB3FFFFFF;
+        p.sideBtnBg = CIDER_SIDE_BG;
+        p.sideBtnIcon = 0xFFFFFFFF;
+        p.centerPlayBg = 0xFFFFFFFF;
+        p.centerPlayIcon = hslToRgb(hue, Math.min(0.45f, sat * 0.6f), 0.14f);
+        p.glassPillBg = 0x24FFFFFF;
+        p.glassPillActiveBg = 0xFFFFFFFF;
+        p.glassPillActiveIcon = p.centerPlayIcon;
+        p.capsuleFrameBg = CIDER_BAR_BG;
+        p.capsuleSegmentBg = 0x22FFFFFF;
+        p.badgeBg = 0x22FFFFFF;
+        p.badgeText = 0xCCFFFFFF;
+        p.lyricsCardBg = 0x14FFFFFF;
+        p.lyricsActiveText = 0xFFFFFFFF;
+        p.lyricsInactiveText = 0x5CFFFFFF;
+        p.shadowBase = 0x40000000;
+        return p;
+    }
+
+    private Bitmap ciderFallbackBlur;
+    private Bitmap ciderFallbackBlurSource;
+
+    /** Blurred artwork for the reflection; builds one from the cover when no blur is cached yet. */
+    private Bitmap ciderBlurBitmap() {
+        if (currentBlurredBitmap != null && !currentBlurredBitmap.isRecycled()) return currentBlurredBitmap;
+        if (prevBlurredBitmap != null && !prevBlurredBitmap.isRecycled()) return prevBlurredBitmap;
+        Bitmap src = currentCoverBitmap;
+        if (src == null || src.isRecycled()) return null;
+        if (src != ciderFallbackBlurSource || ciderFallbackBlur == null || ciderFallbackBlur.isRecycled()) {
+            ciderFallbackBlurSource = src;
+            ciderFallbackBlur = createHeavyBlur(src);
+        }
+        return ciderFallbackBlur;
     }
 
     private void drawCiderTrackInfo(Canvas canvas) {
@@ -4941,8 +5007,26 @@ public final class ExpressivePlayerView extends View {
         float moreScale = 1f - 0.12f * buttonPress[HIT_MORE_BTN];
         canvas.save();
         canvas.scale(moreScale, moreScale, moreBtnRect.centerX(), moreBtnRect.centerY());
-        drawMoreDotsIcon(canvas, moreBtnRect.centerX(), moreBtnRect.centerY(), CIDER_FG);
+        fillPaint.setStyle(Paint.Style.FILL);
+        fillPaint.setColor(CIDER_FG);
+        float dr = 1.9f * density;
+        float dg = 6.5f * density;
+        for (int i = -1; i <= 1; i++) {
+            canvas.drawCircle(moreBtnRect.centerX() + i * dg, moreBtnRect.centerY(), dr, fillPaint);
+        }
         canvas.restore();
+    }
+
+    private void drawCiderPeopleIcon(Canvas canvas, float cx, float cy, float r, int color) {
+        strokePaint.setColor(color);
+        strokePaint.setStrokeWidth(1.8f * density);
+        strokePaint.setStrokeCap(Paint.Cap.ROUND);
+        canvas.drawCircle(cx - r * 0.32f, cy - r * 0.32f, r * 0.36f, strokePaint);
+        canvas.drawCircle(cx + r * 0.42f, cy - r * 0.22f, r * 0.28f, strokePaint);
+        ciderRect.set(cx - r * 0.98f, cy + r * 0.18f, cx + r * 0.34f, cy + r * 1.3f);
+        canvas.drawArc(ciderRect, 180f, 180f, false, strokePaint);
+        ciderRect.set(cx + r * 0.02f, cy + r * 0.22f, cx + r * 0.98f, cy + r * 1.08f);
+        canvas.drawArc(ciderRect, 200f, 160f, false, strokePaint);
     }
 
     private void drawCiderStar(Canvas canvas, float cx, float cy, float r, int color, boolean filled) {
@@ -5170,8 +5254,12 @@ public final class ExpressivePlayerView extends View {
         drawDeviceCastIcon(canvas, castRect.centerX(), castRect.centerY(), 9.5f * density, CIDER_FG);
         canvas.restore();
         if (!jamRect.isEmpty()) {
-            float jr = jamRect.height() * 0.5f;
-            drawJamHeaderButton(canvas, jr, jr, jr, jr, 8.5f * density);
+            float js = 1f - 0.1f * buttonPress[HIT_JAM];
+            canvas.save();
+            canvas.scale(js, js, jamRect.centerX(), jamRect.centerY());
+            drawCiderPeopleIcon(canvas, jamRect.centerX(), jamRect.centerY(), 10f * density,
+                    JamSessionManager.isSessionActive() ? 0xFFFFFFFF : CIDER_FG);
+            canvas.restore();
         }
     }
 
