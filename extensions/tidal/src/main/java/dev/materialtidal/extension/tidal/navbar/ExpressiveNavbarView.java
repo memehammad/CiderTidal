@@ -593,8 +593,35 @@ public final class ExpressiveNavbarView extends View {
         int shadowBase = MaterialYouColorEngine.getNavbarShadowColor();
         boolean frostedNav = ExpressiveDockGlass.isFrostedDockEnabled();
 
+        boolean cider = MaterialYouConfig.isCiderPlayerEnabled();
+        if (cider) {
+            // Cider dock: one compact centred pill; search sits inside it as the last slot
+            float ciderH = Math.min(capH, 56f * density);
+            float dockTop = top + (capH - ciderH) * 0.5f;
+            int slots = leftTabs.size() + 1;
+            float dockW = Math.min(w - 2f * 40f * density, (slots * 54f + 60f) * density);
+            float dockLeft = (w - dockW) * 0.5f + capsuleMomentumX * 0.5f;
+            float searchW = 50f * density;
+            capsuleRect.set(dockLeft, dockTop, dockLeft + dockW - searchW, dockTop + ciderH);
+            searchRect.set(capsuleRect.right, dockTop, dockLeft + dockW, dockTop + ciderH);
+            top = dockTop;
+            bottom = dockTop + ciderH;
+            capH = ciderH;
+            capsuleColor = 0xF51E1E1E;
+            activePillColor = 0xFF3D3D3D;
+            activeContentColor = 0xFFFFFFFF;
+            inactiveContentColor = 0xFFBDBDBD;
+            tempRect.set(capsuleRect.left, top + 2f * density, searchRect.right, bottom + 2f * density);
+            fillPaint.setStyle(Paint.Style.FILL);
+            fillPaint.setColor(0x33000000);
+            canvas.drawRoundRect(tempRect, capH * 0.5f, capH * 0.5f, fillPaint);
+            tempRect.set(capsuleRect.left, top, searchRect.right, bottom);
+            fillPaint.setColor(capsuleColor);
+            canvas.drawRoundRect(tempRect, capH * 0.5f, capH * 0.5f, fillPaint);
+        }
+
         // 1. Left Main Pill Capsule (shared ExpressiveDockGlass lighting & directional specular rim)
-        ExpressiveDockGlass.drawGlassPill(
+        if (!cider) ExpressiveDockGlass.drawGlassPill(
                 canvas,
                 capsuleRect,
                 capH * 0.5f,
@@ -696,6 +723,23 @@ public final class ExpressiveNavbarView extends View {
                 ? 1f + 0.10f * (float) Math.sin(Math.PI * popProgress)
                 : 1f;
         float searchScale = (1f + 0.03f * sf) * searchPressScale * searchPop;
+
+        if (cider) {
+            canvas.save();
+            canvas.scale(searchScale, searchScale, searchRect.centerX(), searchRect.centerY());
+            if (sf > 0.01f) {
+                float pr = (capH - 2f * INNER_PILL_INSET_DP * density) * 0.5f;
+                tempRect.set(searchRect.centerX() - pr, searchRect.centerY() - pr,
+                        searchRect.centerX() + pr, searchRect.centerY() + pr);
+                fillPaint.setStyle(Paint.Style.FILL);
+                fillPaint.setColor(MaterialYouColorEngine.withAlpha(activePillColor, Math.round(255 * sf)));
+                canvas.drawOval(tempRect, fillPaint);
+            }
+            drawSearchIcon(canvas, searchRect.centerX(), searchRect.centerY(), 10.5f * density,
+                    MaterialYouColorEngine.blendRgb(inactiveContentColor, activeContentColor, sf));
+            canvas.restore();
+            return;
+        }
 
         canvas.save();
         canvas.scale(searchScale, searchScale, searchRect.centerX(), searchRect.centerY());
