@@ -351,6 +351,32 @@ public final class MaterialYouConfig {
         return PatchSettingsPrefs.getBoolean(PatchSettingsPrefs.OPT_PLAYER_COVER_SWIPE, defaultPlayerCoverSwipeEnabled());
     }
 
+    /** Cider-style Now Playing (artwork bleed, connected transport, "Playing from" bar). */
+    public static final int CIDER_BACKDROP_BLEED = 0;
+    public static final int CIDER_BACKDROP_BLUR = 1;
+    public static final int CIDER_BACKDROP_TINT = 2;
+
+    public static boolean defaultCiderPlayerEnabled() {
+        return true;
+    }
+
+    public static boolean isCiderPlayerEnabled() {
+        return PatchSettingsPrefs.getBoolean(PatchSettingsPrefs.OPT_CIDER_PLAYER, defaultCiderPlayerEnabled());
+    }
+
+    public static int defaultCiderBackdrop() {
+        return CIDER_BACKDROP_BLEED;
+    }
+
+    public static int getCiderBackdrop() {
+        int v = PatchSettingsPrefs.getInt(PatchSettingsPrefs.OPT_CIDER_BACKDROP, defaultCiderBackdrop());
+        return (v < 0 || v > 2) ? CIDER_BACKDROP_BLEED : v;
+    }
+
+    public static boolean isCiderShowQualityEnabled() {
+        return PatchSettingsPrefs.getBoolean(PatchSettingsPrefs.OPT_CIDER_SHOW_QUALITY, true);
+    }
+
     public static boolean defaultPlayerSquigglySeekbarEnabled() {
         return true;
     }

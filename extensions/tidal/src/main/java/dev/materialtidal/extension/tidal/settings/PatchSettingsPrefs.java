@@ -136,8 +136,11 @@ public final class PatchSettingsPrefs {
     public static final int OPT_SMART_DJ_TEMPO_SYNC = 93;
     public static final int OPT_SMART_DJ_STEM_MODE = 94;
     public static final int OPT_SMART_DJ_STEM_URL = 95;
+    public static final int OPT_CIDER_PLAYER = 96;
+    public static final int OPT_CIDER_BACKDROP = 97;
+    public static final int OPT_CIDER_SHOW_QUALITY = 98;
 
-    public static final int OPT_COUNT = 96;
+    public static final int OPT_COUNT = 99;
 
     private static final int TYPE_NONE = 0;
     private static final int TYPE_BOOL = 1;
@@ -243,6 +246,9 @@ public final class PatchSettingsPrefs {
             "smart_dj_tempo_sync",
             "smart_dj_stem_mode",
             "smart_dj_stem_url",
+            "cider_player",
+            "cider_backdrop",
+            "cider_show_quality",
     };
 
     private static final int[] KEY_TYPES = new int[]{
@@ -342,6 +348,9 @@ public final class PatchSettingsPrefs {
             TYPE_BOOL,   // 93 smart_dj_tempo_sync
             TYPE_INT,    // 94 smart_dj_stem_mode
             TYPE_STRING, // 95 smart_dj_stem_url
+            TYPE_BOOL,   // 96 cider_player
+            TYPE_INT,    // 97 cider_backdrop
+            TYPE_BOOL,   // 98 cider_show_quality
     };
 
     private static final class OverrideSnapshot {

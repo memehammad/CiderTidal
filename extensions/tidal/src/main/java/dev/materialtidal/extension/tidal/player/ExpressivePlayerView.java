@@ -3630,7 +3630,10 @@ public final class ExpressivePlayerView extends View {
             syllableRenderer.invalidateLayout();
         }
 
-        if (nextMode == PlayerDesktopLayoutSolver.MODE_DESKTOP_LANDSCAPE) {
+        if (nextMode != PlayerDesktopLayoutSolver.MODE_DESKTOP_LANDSCAPE
+                && MaterialYouConfig.isCiderPlayerEnabled()) {
+            computeCiderPortraitLayout(w, h);
+        } else if (nextMode == PlayerDesktopLayoutSolver.MODE_DESKTOP_LANDSCAPE) {
             computeDesktopLandscapeLayout(w, h);
         } else if (nextMode == PlayerDesktopLayoutSolver.MODE_TABLET_PORTRAIT) {
             computeTabletPortraitLayout(w, h);
@@ -3739,6 +3742,11 @@ public final class ExpressivePlayerView extends View {
         float coverTop = availCoverTop + (availCoverH - coverSize) * 0.5f;
         coverRect.set(cx - coverSize * 0.5f, coverTop, cx + coverSize * 0.5f, coverTop + coverSize);
 
+        computePortraitLyricsTargets(w, h, sidePad, topY, botY, cx);
+    }
+
+
+    private void computePortraitLyricsTargets(int w, int h, float sidePad, float topY, float botY, float cx) {
         // 7. Full-Screen Lyrics Target Layout & Morph Interpolation
         float miniSize = 46f * density;
         lyricsMiniCoverRect.set(sidePad, topY + 1f * density, sidePad + miniSize, topY + 1f * density + miniSize);
@@ -4619,6 +4627,548 @@ public final class ExpressivePlayerView extends View {
         );
     }
 
+
+    // ============================================================================================
+    // CiderTidal: Cider-style Now Playing (artwork bleed, connected transport, "Playing from" bar)
+    // ============================================================================================
+
+    private static final int CIDER_FG = 0xFFFFFFFF;
+    private static final int CIDER_FG_2 = 0xA6FFFFFF;
+    private static final int CIDER_SIDE_BG = 0x22FFFFFF;
+    private static final int CIDER_BAR_BG = 0x17FFFFFF;
+
+    private final TextPaint ciderTitlePaint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
+    private final TextPaint ciderArtistPaint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
+    private final TextPaint ciderSmallPaint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
+    private final TextPaint ciderBarPaint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
+    private final TextPaint ciderBarBoldPaint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint ciderFadePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Path ciderPath = new Path();
+    private final RectF ciderRect = new RectF();
+    private final RectF ciderBarTextRect = new RectF();
+    private float ciderPaintDensity = -1f;
+    private boolean ciderBleedActive;
+    private LinearGradient ciderFadeShader;
+    private float ciderFadeShaderTop = -1f;
+    private float ciderFadeShaderBottom = -1f;
+
+    private boolean isCiderMode() {
+        return layoutMode != PlayerDesktopLayoutSolver.MODE_DESKTOP_LANDSCAPE
+                && MaterialYouConfig.isCiderPlayerEnabled();
+    }
+
+    private void ensureCiderPaints() {
+        if (ciderPaintDensity == density) return;
+        ciderPaintDensity = density;
+        Typeface bold = Typeface.create("sans-serif", Typeface.BOLD);
+        Typeface regular = Typeface.create("sans-serif", Typeface.NORMAL);
+        Typeface medium = Typeface.create("sans-serif-medium", Typeface.NORMAL);
+        ciderTitlePaint.setTypeface(bold);
+        ciderTitlePaint.setTextSize(26f * density);
+        ciderTitlePaint.setLetterSpacing(-0.015f);
+        ciderArtistPaint.setTypeface(regular);
+        ciderArtistPaint.setTextSize(21f * density);
+        ciderSmallPaint.setTypeface(regular);
+        ciderSmallPaint.setTextSize(12f * density);
+        ciderSmallPaint.setFontFeatureSettings("tnum");
+        ciderBarPaint.setTypeface(regular);
+        ciderBarPaint.setTextSize(15f * density);
+        ciderBarBoldPaint.setTypeface(medium);
+        ciderBarBoldPaint.setTextSize(15f * density);
+        ciderBarBoldPaint.setFakeBoldText(true);
+    }
+
+    /** Dark tone taken from the artwork palette, used for the backdrop and the play icon. */
+    private int ciderDarkTone() {
+        return MaterialYouColorEngine.blendRgb(activePalette.blurWashColor | 0xFF000000, 0xFF000000, 0.55f);
+    }
+
+    private void computeCiderPortraitLayout(int w, int h) {
+        sourceChipRect.setEmpty();
+        desktopShowSourceChip = false;
+        desktopShowVolume = false;
+        desktopCompactHeight = false;
+        ensureCiderPaints();
+
+        float d = density;
+        float sidePad = 22f * d;
+        float cx = w * 0.5f;
+        float topY = statusBarInsetPx;
+
+        // "Playing from" bar, flush with the bottom edge
+        float barH = 66f * d + navBarInsetPx;
+        bottomCapsuleRect.set(0f, h - barH, w, h);
+        float rowCy = bottomCapsuleRect.top + 12f * d + 24f * d;
+        float box = 44f * d;
+        float right = w - 10f * d;
+        castRect.set(right - box, rowCy - box * 0.5f, right, rowCy + box * 0.5f);
+        right = castRect.left - 2f * d;
+        if (isEffectiveShowLyricsButton()) {
+            lyricsBtnRect.set(right - box, castRect.top, right, castRect.bottom);
+            right = lyricsBtnRect.left - 2f * d;
+        } else {
+            lyricsBtnRect.set(0f, 0f, 0f, 0f);
+        }
+        if (MaterialYouConfig.isJamSessionPatchInstalled()) {
+            jamRect.set(right - box, castRect.top, right, castRect.bottom);
+            right = jamRect.left - 2f * d;
+        } else {
+            jamRect.setEmpty();
+        }
+        queueRect.set(0f, bottomCapsuleRect.top, right, bottomCapsuleRect.bottom - navBarInsetPx);
+        ciderBarTextRect.set(18f * d, castRect.top, right - 8f * d, castRect.bottom);
+        shuffleRect.setEmpty();
+        repeatRect.setEmpty();
+
+        // Connected transport row: [prev | play | next]
+        float transH = 72f * d;
+        float transBot = bottomCapsuleRect.top - 24f * d;
+        float transTop = transBot - transH;
+        float sideW = 78f * d;
+        float gap = 6f * d;
+        float rowW = Math.min(w - sidePad * 2f, 420f * d);
+        float rowLeft = cx - rowW * 0.5f;
+        prevBtnRect.set(rowLeft, transTop, rowLeft + sideW, transBot);
+        nextBtnRect.set(rowLeft + rowW - sideW, transTop, rowLeft + rowW, transBot);
+        playBtnRect.set(prevBtnRect.right + gap, transTop, nextBtnRect.left - gap, transBot);
+
+        // Time | quality | remaining
+        float metaH = 18f * d;
+        float metaBot = transTop - 18f * d;
+        npMetaRect.set(sidePad, metaBot - metaH, w - sidePad, metaBot);
+        badgeRect.set(cx - 96f * d, npMetaRect.top, cx + 96f * d, npMetaRect.bottom);
+
+        // Wave seekbar (drawSeekbarTrackAndThumb insets 6dp per side)
+        float seekH = 34f * d;
+        seekBarTouchRect.set(sidePad - 6f * d, npMetaRect.top - 4f * d - seekH,
+                w - sidePad + 6f * d, npMetaRect.top - 4f * d);
+
+        // Title + artist, star and more on the right
+        float infoH = 58f * d;
+        float infoBot = seekBarTouchRect.top - 8f * d;
+        float infoTop = infoBot - infoH;
+        float icy = (infoTop + infoBot) * 0.5f;
+        moreBtnRect.set(w - sidePad - box + 12f * d, icy - box * 0.5f, w - sidePad + 12f * d, icy + box * 0.5f);
+        favoriteRect.set(moreBtnRect.left - box, moreBtnRect.top, moreBtnRect.left, moreBtnRect.bottom);
+        titleAreaRect.set(sidePad, infoTop, favoriteRect.left - 6f * d, infoBot);
+
+        // Drag handle doubles as the collapse target
+        collapseRect.set(cx - 44f * d, topY, cx + 44f * d, topY + 34f * d);
+
+        // Artwork: full-bleed from the top edge, or a centred square
+        int backdrop = MaterialYouConfig.getCiderBackdrop();
+        if (backdrop == MaterialYouConfig.CIDER_BACKDROP_BLEED && w <= infoTop + 40f * d) {
+            ciderBleedActive = true;
+            coverRect.set(0f, 0f, w, w);
+        } else {
+            ciderBleedActive = false;
+            float availTop = collapseRect.bottom + 14f * d;
+            float availBot = infoTop - 24f * d;
+            float size = Math.max(120f * d, Math.min(w - 56f * d, availBot - availTop));
+            float top = availTop + Math.max(0f, (availBot - availTop - size) * 0.5f);
+            coverRect.set(cx - size * 0.5f, top, cx + size * 0.5f, top + size);
+        }
+
+        computePortraitLyricsTargets(w, h, 20f * d, statusBarInsetPx + 10f * d,
+                h - navBarInsetPx - 14f * d, cx);
+    }
+
+    private void drawCiderBackground(Canvas canvas, int w, int h, float a) {
+        float lr = easeInOutCubic(lyricsReveal);
+        int dark = ciderDarkTone();
+        fillPaint.setShader(null);
+        fillPaint.setStyle(Paint.Style.FILL);
+        fillPaint.setColor(MaterialYouColorEngine.withAlpha(dark, Math.round(255f * a)));
+        canvas.drawRect(0f, 0f, w, h, fillPaint);
+
+        Bitmap blur = (currentBlurredBitmap != null && !currentBlurredBitmap.isRecycled())
+                ? currentBlurredBitmap
+                : ((prevBlurredBitmap != null && !prevBlurredBitmap.isRecycled()) ? prevBlurredBitmap : null);
+        int backdrop = MaterialYouConfig.getCiderBackdrop();
+        blurBitmapPaint.setColorFilter(null);
+        if (blur != null) {
+            float fullBlur;
+            if (ciderBleedActive) {
+                // Mirror the blurred artwork below the cover so the art seems to continue downwards
+                float np = 1f - lr;
+                if (np > 0.004f) {
+                    float mirrorY = coverRect.bottom;
+                    float spanH = Math.max(h - mirrorY, coverRect.height()) + 24f * density;
+                    blurBitmapPaint.setAlpha(Math.round(255f * a * np));
+                    canvas.save();
+                    canvas.scale(1f, -1f, 0f, mirrorY);
+                    srcBitmapRect.set(0, 0, blur.getWidth(), blur.getHeight());
+                    bgDrawRect.set(-0.08f * w, mirrorY - spanH, 1.08f * w, mirrorY + 8f * density);
+                    canvas.drawBitmap(blur, srcBitmapRect, bgDrawRect, blurBitmapPaint);
+                    canvas.restore();
+                }
+                fullBlur = lr;
+            } else if (backdrop == MaterialYouConfig.CIDER_BACKDROP_TINT) {
+                fullBlur = lr;
+            } else {
+                fullBlur = 1f;
+            }
+            if (fullBlur > 0.004f) {
+                blurBitmapPaint.setAlpha(Math.round(255f * a * fullBlur));
+                drawCenterCropBitmap(canvas, blur, w, h, 1.1f, blurBitmapPaint);
+            }
+        }
+        // Darkening wash keeps white type readable on any artwork
+        int washA = ciderBleedActive ? 0x80 : 0x8C;
+        washA = Math.round((washA + 0x20 * lyricsReveal) * a);
+        fillPaint.setColor(MaterialYouColorEngine.withAlpha(dark, Math.min(255, washA)));
+        canvas.drawRect(0f, 0f, w, h, fillPaint);
+        blurBitmapPaint.setAlpha(255);
+    }
+
+    private void drawCiderHeader(Canvas canvas) {
+        float hw = 22f * density;
+        float hh = 5f * density;
+        float cy = collapseRect.top + 14f * density;
+        float s = 1f - 0.12f * buttonPress[HIT_COLLAPSE];
+        ciderRect.set(collapseRect.centerX() - hw * s, cy - hh * 0.5f, collapseRect.centerX() + hw * s, cy + hh * 0.5f);
+        fillPaint.setStyle(Paint.Style.FILL);
+        fillPaint.setColor(0x99FFFFFF);
+        canvas.drawRoundRect(ciderRect, hh * 0.5f, hh * 0.5f, fillPaint);
+    }
+
+    private void drawCiderCover(Canvas canvas) {
+        float lr = easeInOutCubic(lyricsReveal);
+        boolean bleed = ciderBleedActive;
+        float npRadius = bleed ? 0f : 10f * density;
+        float radius = npRadius * (1f - lr) + 12f * density * lr;
+        float press = Math.max(buttonPress[HIT_COVER], buttonPress[HIT_LYRICS_MINI_COVER]);
+        float baseScale = bleed ? 1f : (coverScale * (1f - lr) + lr);
+        float totalScale = baseScale * (1f - (bleed ? 0.012f : 0.028f) * press);
+        float dragX = coverDragX * (1f - lr);
+        float coverCx = activeCoverRect.centerX();
+        float coverCy = activeCoverRect.centerY();
+
+        drawPeekingAdjacentCover(canvas, lr, baseScale, dragX, 0f, radius);
+
+        canvas.save();
+        canvas.translate(dragX, 0f);
+        canvas.scale(totalScale, totalScale, coverCx, coverCy);
+        if (!bleed || lr > 0.5f) {
+            drawSoftRectShadow(canvas, activeCoverRect, radius,
+                    withScaledAlpha(activePalette.shadowBase, bleed ? lr : 1f));
+        }
+
+        int layer = canvas.saveLayer(activeCoverRect, null);
+        clipPath.reset();
+        clipPath.addRoundRect(activeCoverRect, radius, radius, Path.Direction.CW);
+        canvas.clipPath(clipPath);
+        fillPaint.setStyle(Paint.Style.FILL);
+        fillPaint.setColor(activePalette.capsuleSegmentBg);
+        canvas.drawRect(activeCoverRect, fillPaint);
+        if (prevCoverBitmap != null && !prevCoverBitmap.isRecycled()
+                && currentCoverBitmap != null && !currentCoverBitmap.isRecycled()
+                && coverFadeAlpha < 0.999f) {
+            coverLiquidRenderer.draw(canvas, activeCoverRect, prevCoverBitmap, currentCoverBitmap,
+                    coverFadeAlpha, coverTransitionDir, coverTransitionSeed, 1.0f, 1.0f);
+        } else {
+            if (prevCoverBitmap != null && !prevCoverBitmap.isRecycled()) {
+                bitmapPaint.setAlpha(255);
+                canvas.drawBitmap(prevCoverBitmap, null, activeCoverRect, bitmapPaint);
+            }
+            if (currentCoverBitmap != null && !currentCoverBitmap.isRecycled()) {
+                bitmapPaint.setAlpha(Math.round(255f * Math.max(0f, Math.min(1f, coverFadeAlpha))));
+                canvas.drawBitmap(currentCoverBitmap, null, activeCoverRect, bitmapPaint);
+            }
+        }
+        bitmapPaint.setAlpha(255);
+
+        // Bleed: fade the bottom of the artwork into the mirrored blur
+        float fade = bleed ? (1f - lr) : 0f;
+        if (fade > 0.01f) {
+            float fTop = activeCoverRect.top + activeCoverRect.height() * 0.66f;
+            float fBot = activeCoverRect.bottom;
+            if (ciderFadeShader == null || fTop != ciderFadeShaderTop || fBot != ciderFadeShaderBottom) {
+                ciderFadeShaderTop = fTop;
+                ciderFadeShaderBottom = fBot;
+                ciderFadeShader = new LinearGradient(0f, fTop, 0f, fBot,
+                        new int[]{0x00000000, 0x9A000000, 0xFF000000}, new float[]{0f, 0.55f, 1f},
+                        Shader.TileMode.CLAMP);
+            }
+            ciderFadePaint.setShader(ciderFadeShader);
+            ciderFadePaint.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.DST_OUT));
+            ciderFadePaint.setAlpha(Math.round(255f * fade));
+            canvas.drawRect(activeCoverRect.left, fTop, activeCoverRect.right, fBot + 1f, ciderFadePaint);
+            ciderFadePaint.setXfermode(null);
+        }
+        canvas.restoreToCount(layer);
+        canvas.restore();
+    }
+
+    private void drawCiderTrackInfo(Canvas canvas) {
+        ensureCiderPaints();
+        float left = titleAreaRect.left;
+        float maxW = Math.max(40f * density, titleAreaRect.width());
+        float explicitW = isExplicit ? 22f * density : 0f;
+        ciderTitlePaint.setColor(CIDER_FG);
+        String t = TextUtils.ellipsize(title, ciderTitlePaint, Math.max(24f * density, maxW - explicitW),
+                TextUtils.TruncateAt.END).toString();
+        ciderArtistPaint.setColor(CIDER_FG_2);
+        String a = TextUtils.ellipsize(artist, ciderArtistPaint, maxW, TextUtils.TruncateAt.END).toString();
+        float titleBase = titleAreaRect.top + 27f * density;
+        float artistBase = titleAreaRect.top + 53f * density;
+        canvas.drawText(t, left, titleBase, ciderTitlePaint);
+        if (isExplicit && !t.isEmpty()) {
+            float bs = 15f * density;
+            float bl = left + ciderTitlePaint.measureText(t) + 7f * density;
+            tempRect.set(bl, titleBase - bs * 0.9f, bl + bs, titleBase - bs * 0.9f + bs);
+            fillPaint.setStyle(Paint.Style.FILL);
+            fillPaint.setColor(0x40FFFFFF);
+            canvas.drawRoundRect(tempRect, 3.5f * density, 3.5f * density, fillPaint);
+            explicitPaint.setColor(CIDER_FG);
+            Paint.FontMetrics efm = explicitPaint.getFontMetrics();
+            canvas.drawText("E", tempRect.centerX(), tempRect.centerY() - (efm.ascent + efm.descent) * 0.5f, explicitPaint);
+        }
+        canvas.drawText(a, left, artistBase, ciderArtistPaint);
+
+        float favScale = (1f - 0.12f * buttonPress[HIT_FAVORITE]) * heartPopImpulse;
+        canvas.save();
+        canvas.scale(favScale, favScale, favoriteRect.centerX(), favoriteRect.centerY());
+        drawCiderStar(canvas, favoriteRect.centerX(), favoriteRect.centerY(), 10.5f * density, CIDER_FG, isFavorite);
+        canvas.restore();
+
+        float moreScale = 1f - 0.12f * buttonPress[HIT_MORE_BTN];
+        canvas.save();
+        canvas.scale(moreScale, moreScale, moreBtnRect.centerX(), moreBtnRect.centerY());
+        drawMoreDotsIcon(canvas, moreBtnRect.centerX(), moreBtnRect.centerY(), CIDER_FG);
+        canvas.restore();
+    }
+
+    private void drawCiderStar(Canvas canvas, float cx, float cy, float r, int color, boolean filled) {
+        ciderPath.reset();
+        float inner = r * 0.46f;
+        for (int i = 0; i < 10; i++) {
+            double ang = -Math.PI / 2 + i * Math.PI / 5;
+            float rr = (i % 2 == 0) ? r : inner;
+            float x = cx + (float) (Math.cos(ang) * rr);
+            float y = cy + (float) (Math.sin(ang) * rr) + r * 0.06f;
+            if (i == 0) ciderPath.moveTo(x, y); else ciderPath.lineTo(x, y);
+        }
+        ciderPath.close();
+        if (filled) {
+            fillPaint.setStyle(Paint.Style.FILL);
+            fillPaint.setColor(color);
+            canvas.drawPath(ciderPath, fillPaint);
+        } else {
+            strokePaint.setColor(color);
+            strokePaint.setStrokeWidth(1.7f * density);
+            strokePaint.setStrokeJoin(Paint.Join.ROUND);
+            canvas.drawPath(ciderPath, strokePaint);
+        }
+    }
+
+    /** Cider wave: amplitude grows towards the playhead, tall bar thumb, thin remaining line. */
+    private float drawCiderSeekbar(Canvas canvas, RectF trackRect, float shownProgress) {
+        float trackLeft = trackRect.left + 6f * density;
+        float trackRight = trackRect.right - 6f * density;
+        float trackW = Math.max(1f, trackRight - trackLeft);
+        float cy = trackRect.centerY();
+        float thumbX = trackLeft + trackW * shownProgress;
+        float lr = easeInOutCubic(lyricsReveal);
+
+        strokePaint.setStrokeCap(Paint.Cap.ROUND);
+        strokePaint.setColor(0x66FFFFFF);
+        strokePaint.setStrokeWidth(2.4f * density);
+        float restStart = Math.min(trackRight, thumbX + 6f * density);
+        if (restStart < trackRight) canvas.drawLine(restStart, cy, trackRight, cy, strokePaint);
+        fillPaint.setStyle(Paint.Style.FILL);
+        fillPaint.setColor(CIDER_FG);
+        canvas.drawCircle(trackRight, cy, 2.4f * density, fillPaint);
+
+        float activeEnd = Math.max(trackLeft, thumbX - 5f * density);
+        float activeLen = activeEnd - trackLeft;
+        if (activeLen > 1f) {
+            strokePaint.setColor(CIDER_FG);
+            strokePaint.setStrokeWidth(3f * density);
+            float morph = Math.max(0f, waveAmpMorph) * (1f - lr * 0.6f);
+            if (!MaterialYouConfig.isPlayerSquigglySeekbarEnabled() || morph < 0.03f) {
+                canvas.drawLine(trackLeft, cy, activeEnd, cy, strokePaint);
+            } else {
+                ciderPath.reset();
+                float wavelength = 28f * density;
+                float k = (float) (Math.PI * 2.0 / wavelength);
+                float step = 2f * density;
+                float minAmp = 2.4f * density;
+                float maxAmp = 8.5f * density;
+                float taper = 8f * density;
+                ciderPath.moveTo(trackLeft, cy);
+                for (float dx = step; dx < activeLen; dx += step) {
+                    float frac = dx / Math.max(trackW * 0.62f, 1f);
+                    float amp = (minAmp + (maxAmp - minAmp) * Math.min(1f, frac)) * morph;
+                    float toEnd = activeLen - dx;
+                    if (toEnd < taper) amp *= toEnd / taper;
+                    ciderPath.lineTo(trackLeft + dx, cy - amp * (float) Math.sin(dx * k + wavePhaseRad));
+                }
+                ciderPath.lineTo(activeEnd, cy);
+                strokePaint.setStrokeJoin(Paint.Join.ROUND);
+                canvas.drawPath(ciderPath, strokePaint);
+            }
+        }
+
+        float barH = (32f - 8f * lr) * density * (0.85f + 0.15f * thumbScale);
+        float barW = 4f * density;
+        ciderRect.set(thumbX - barW * 0.5f, cy - barH * 0.5f, thumbX + barW * 0.5f, cy + barH * 0.5f);
+        fillPaint.setColor(CIDER_FG);
+        canvas.drawRoundRect(ciderRect, barW * 0.5f, barW * 0.5f, fillPaint);
+        return shownProgress;
+    }
+
+    private void drawCiderMeta(Canvas canvas, float alpha, float shownProgress) {
+        ensureCiderPaints();
+        ciderSmallPaint.setColor(MaterialYouColorEngine.withAlpha(0xFFFFFFFF, 0xC0));
+        Paint.FontMetrics fm = ciderSmallPaint.getFontMetrics();
+        float base = activeMetaRect.centerY() - (fm.ascent + fm.descent) * 0.5f;
+        String cur = isScrubbing ? computeScrubbedTimeString(shownProgress) : progressTime;
+        int total = parseDurationSeconds(durationTime);
+        int now = parseDurationSeconds(cur);
+        String remain = total > 0 ? "-" + formatCiderTime(Math.max(0, total - now)) : durationTime;
+        ciderSmallPaint.setTextAlign(Paint.Align.LEFT);
+        canvas.drawText(stripLeadingZero(cur), activeMetaRect.left, base, ciderSmallPaint);
+        ciderSmallPaint.setTextAlign(Paint.Align.RIGHT);
+        canvas.drawText(remain, activeMetaRect.right, base, ciderSmallPaint);
+
+        if (alpha > 0.02f && MaterialYouConfig.isCiderShowQualityEnabled() && !badgeText.isEmpty()) {
+            String q = TextUtils.ellipsize(prettyQuality(badgeText), ciderSmallPaint, badgeRect.width() - 14f * density,
+                    TextUtils.TruncateAt.END).toString();
+            ciderSmallPaint.setTextAlign(Paint.Align.LEFT);
+            ciderSmallPaint.setAlpha(Math.round(0xC0 * alpha));
+            float tw = ciderSmallPaint.measureText(q);
+            float dotR = 2.7f * density;
+            float startX = badgeRect.centerX() - (tw + dotR * 2f + 6f * density) * 0.5f;
+            fillPaint.setStyle(Paint.Style.FILL);
+            fillPaint.setColor(MaterialYouColorEngine.withAlpha(0xFFFFFFFF, Math.round(0xC0 * alpha)));
+            float pulse = "PLAYING".equals(playState) && !reducedMotion
+                    ? 0.75f + 0.25f * (float) Math.sin(bgBreathPhase * 3f) : 1f;
+            canvas.drawCircle(startX + dotR, activeMetaRect.centerY(), dotR * pulse, fillPaint);
+            canvas.drawText(q, startX + dotR * 2f + 6f * density, base, ciderSmallPaint);
+            ciderSmallPaint.setAlpha(0xFF);
+        }
+    }
+
+    private static String prettyQuality(String raw) {
+        String s = raw.trim();
+        String up = s.toUpperCase(Locale.US);
+        if (up.contains("MAX") || up.contains("HI_RES") || up.contains("HI-RES") || up.contains("HIRES")) return "Hi-Res";
+        if (up.contains("LOSSLESS") || up.contains("HIGH")) return "Lossless";
+        if (up.contains("ATMOS")) return "Dolby Atmos";
+        return s;
+    }
+
+    private static String stripLeadingZero(String t) {
+        if (t != null && t.length() > 4 && t.charAt(0) == '0' && t.charAt(2) == ':') return t.substring(1);
+        return t;
+    }
+
+    private static String formatCiderTime(int sec) {
+        int hrs = sec / 3600;
+        int m = (sec % 3600) / 60;
+        int s = sec % 60;
+        return hrs > 0 ? String.format(Locale.US, "%d:%02d:%02d", hrs, m, s) : String.format(Locale.US, "%d:%02d", m, s);
+    }
+
+    private void drawCiderTransport(Canvas canvas) {
+        float lr = easeInOutCubic(lyricsReveal);
+        float sp = 1f - 0.06f * buttonPress[HIT_PREV];
+        float spl = 1f - 0.05f * buttonPress[HIT_PLAY];
+        float sn = 1f - 0.06f * buttonPress[HIT_NEXT];
+        float iconR = (8.5f - 1.0f * lr) * density;
+        int dark = ciderDarkTone();
+
+        RectF p = activePrevRect;
+        float outer = p.height() * 0.5f;
+        float inner = 12f * density * (1f - lr) + outer * lr;
+        canvas.save();
+        canvas.scale(sp, sp, p.centerX(), p.centerY());
+        drawAsymmetricRoundRect(canvas, p, outer, inner, inner, outer, CIDER_SIDE_BG);
+        drawSkipPrevIcon(canvas, p.centerX(), p.centerY(), iconR, CIDER_FG);
+        canvas.restore();
+
+        RectF pl = activePlayRect;
+        float pr = 24f * density * (1f - lr) + pl.height() * 0.5f * lr;
+        canvas.save();
+        canvas.scale(spl, spl, pl.centerX(), pl.centerY());
+        fillPaint.setStyle(Paint.Style.FILL);
+        fillPaint.setColor(CIDER_FG);
+        canvas.drawRoundRect(pl, pr, pr, fillPaint);
+        if ("BUFFERING".equals(playState)) {
+            float ringR = (11f - 1.2f * lr) * density;
+            tempRect.set(pl.centerX() - ringR, pl.centerY() - ringR, pl.centerX() + ringR, pl.centerY() + ringR);
+            strokePaint.setColor(dark);
+            strokePaint.setStrokeWidth(2.8f * density);
+            canvas.drawArc(tempRect, bufferingAngleDeg, 260f, false, strokePaint);
+        } else if ("PLAYING".equals(playState)) {
+            drawPauseBars(canvas, pl.centerX(), pl.centerY(), iconR * 1.05f, dark);
+        } else {
+            drawPlayTriangle(canvas, pl.centerX() + 1.5f * density, pl.centerY(), (9.5f - lr) * density, dark);
+        }
+        canvas.restore();
+
+        RectF n = activeNextRect;
+        float nOuter = n.height() * 0.5f;
+        float nInner = 12f * density * (1f - lr) + nOuter * lr;
+        canvas.save();
+        canvas.scale(sn, sn, n.centerX(), n.centerY());
+        drawAsymmetricRoundRect(canvas, n, nInner, nOuter, nOuter, nInner,
+                isNextEnabled ? CIDER_SIDE_BG : 0x12FFFFFF);
+        drawSkipNextIcon(canvas, n.centerX(), n.centerY(), iconR, isNextEnabled ? CIDER_FG : 0x80FFFFFF);
+        canvas.restore();
+    }
+
+    private void drawCiderBottomBar(Canvas canvas) {
+        ensureCiderPaints();
+        RectF b = bottomCapsuleRect;
+        float r = 28f * density;
+        drawAsymmetricRoundRect(canvas, b, r, r, 0f, 0f, CIDER_BAR_BG);
+
+        float hw = 18f * density;
+        float hh = 4f * density;
+        ciderRect.set(b.centerX() - hw, b.top + 10f * density, b.centerX() + hw, b.top + 10f * density + hh);
+        fillPaint.setStyle(Paint.Style.FILL);
+        fillPaint.setColor(0x66FFFFFF);
+        canvas.drawRoundRect(ciderRect, hh * 0.5f, hh * 0.5f, fillPaint);
+
+        String src = sourceName != null ? sourceName.trim() : "";
+        boolean de = "de".equals(Locale.getDefault().getLanguage());
+        String lead = src.isEmpty() ? (de ? "Als Nächstes" : "Up Next") : (de ? "Aus " : "Playing from ");
+        Paint.FontMetrics fm = ciderBarPaint.getFontMetrics();
+        float base = ciderBarTextRect.centerY() - (fm.ascent + fm.descent) * 0.5f;
+        float qs = 1f - 0.03f * buttonPress[HIT_QUEUE];
+        canvas.save();
+        canvas.scale(qs, qs, ciderBarTextRect.left, ciderBarTextRect.centerY());
+        ciderBarPaint.setColor(CIDER_FG_2);
+        float leadW = ciderBarPaint.measureText(lead);
+        canvas.drawText(lead, ciderBarTextRect.left, base, ciderBarPaint);
+        if (!src.isEmpty()) {
+            ciderBarBoldPaint.setColor(CIDER_FG);
+            String s = TextUtils.ellipsize(src, ciderBarBoldPaint,
+                    Math.max(10f * density, ciderBarTextRect.width() - leadW), TextUtils.TruncateAt.END).toString();
+            canvas.drawText(s, ciderBarTextRect.left + leadW, base, ciderBarBoldPaint);
+        }
+        canvas.restore();
+
+        if (lyricsBtnRect.width() > 0f) {
+            float s = 1f - 0.1f * buttonPress[HIT_LYRICS_BTN];
+            canvas.save();
+            canvas.scale(s, s, lyricsBtnRect.centerX(), lyricsBtnRect.centerY());
+            drawLyricsQuoteIcon(canvas, lyricsBtnRect.centerX(), lyricsBtnRect.centerY(), 9.5f * density, CIDER_FG);
+            canvas.restore();
+        }
+        float cs = 1f - 0.1f * buttonPress[HIT_CAST];
+        canvas.save();
+        canvas.scale(cs, cs, castRect.centerX(), castRect.centerY());
+        drawDeviceCastIcon(canvas, castRect.centerX(), castRect.centerY(), 9.5f * density, CIDER_FG);
+        canvas.restore();
+        if (!jamRect.isEmpty()) {
+            float jr = jamRect.height() * 0.5f;
+            drawJamHeaderButton(canvas, jr, jr, jr, jr, 8.5f * density);
+        }
+    }
+
     private void drawBlurredBackground(Canvas canvas, int w, int h) {
         drawBlurredBackground(canvas, w, h, 1f);
     }
@@ -4626,6 +5176,10 @@ public final class ExpressivePlayerView extends View {
     private void drawBlurredBackground(Canvas canvas, int w, int h, float alpha) {
         float a = Math.max(0f, Math.min(1f, alpha));
         if (a <= 0.004f) {
+            return;
+        }
+        if (isCiderMode()) {
+            drawCiderBackground(canvas, w, h, a);
             return;
         }
 
@@ -4722,6 +5276,10 @@ public final class ExpressivePlayerView extends View {
     }
 
     private void drawTopHeader(Canvas canvas) {
+        if (isCiderMode()) {
+            drawCiderHeader(canvas);
+            return;
+        }
         // Left circular collapse button
         float collapseScale = 1f - 0.10f * buttonPress[HIT_COLLAPSE];
         canvas.save();
@@ -4881,6 +5439,10 @@ public final class ExpressivePlayerView extends View {
     }
 
     private void drawMorphingCover(Canvas canvas) {
+        if (isCiderMode()) {
+            drawCiderCover(canvas);
+            return;
+        }
         float lr = (layoutMode == PlayerDesktopLayoutSolver.MODE_DESKTOP_LANDSCAPE)
                 ? 0f
                 : easeInOutCubic(lyricsReveal);
@@ -5589,6 +6151,10 @@ public final class ExpressivePlayerView extends View {
     }
 
     private void drawTrackInfoAndActions(Canvas canvas) {
+        if (isCiderMode()) {
+            drawCiderTrackInfo(canvas);
+            return;
+        }
         // Left: Title + Explicit badge + Artist
         float left = titleAreaRect.left;
         float maxW = Math.max(40f * density, titleAreaRect.width());
@@ -5666,6 +6232,10 @@ public final class ExpressivePlayerView extends View {
 
     private void drawSeekbarAndMeta(Canvas canvas, float badgeAlpha) {
         float shownProgress = drawSeekbarTrackAndThumb(canvas, activeSeekBarRect);
+        if (isCiderMode()) {
+            drawCiderMeta(canvas, badgeAlpha, shownProgress);
+            return;
+        }
 
         // 4. Time Labels & Quality Pill Badge
         timePaint.setColor(activePalette.secondaryText);
@@ -5705,6 +6275,9 @@ public final class ExpressivePlayerView extends View {
                     isScrubbing,
                     "PLAYING".equals(playState));
             return shownProgress;
+        }
+        if (isCiderMode()) {
+            return drawCiderSeekbar(canvas, trackRect, shownProgress);
         }
         float thumbX = trackLeft + trackW * shownProgress;
 
@@ -5815,6 +6388,10 @@ public final class ExpressivePlayerView extends View {
     }
 
     private void drawTransportControls(Canvas canvas) {
+        if (isCiderMode()) {
+            drawCiderTransport(canvas);
+            return;
+        }
         boolean isDesktop = layoutMode == PlayerDesktopLayoutSolver.MODE_DESKTOP_LANDSCAPE;
         float lr = isDesktop
                 ? (desktopCompactHeight ? 0.85f : 0.45f)
@@ -5956,6 +6533,10 @@ public final class ExpressivePlayerView extends View {
     }
 
     private void drawBottomCapsule(Canvas canvas) {
+        if (isCiderMode()) {
+            drawCiderBottomBar(canvas);
+            return;
+        }
         // Outer floating capsule frame
         float capR = bottomCapsuleRect.height() * 0.5f;
         drawSoftRectShadow(canvas, bottomCapsuleRect, capR, activePalette.shadowBase);
