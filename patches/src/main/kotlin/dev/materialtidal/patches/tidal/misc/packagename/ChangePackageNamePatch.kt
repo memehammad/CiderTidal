@@ -1,9 +1,17 @@
 package dev.materialtidal.patches.tidal.misc.packagename
 
+import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
+import app.morphe.patcher.extensions.InstructionExtensions.instructions
+import app.morphe.patcher.extensions.InstructionExtensions.replaceInstruction
 import app.morphe.patcher.patch.PatchException
 import app.morphe.patcher.patch.document
+import app.morphe.patcher.patch.mutableClassDefByOrNull
 import app.morphe.patcher.patch.patch
 import app.morphe.patcher.patch.stringOption
+import com.android.tools.smali.dexlib2.Opcode
+import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
+import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
+import com.android.tools.smali.dexlib2.iface.reference.StringReference
 import dev.materialtidal.patches.shared.COMPATIBILITY_TIDAL
 import org.w3c.dom.Element
 
@@ -43,6 +51,7 @@ val changePackageNamePatch = patch(
 
     execute {
         val newPackage = (packageNameOption ?: "dev.memehammad.cider").trim()
+        rewritePackageLiterals(newPackage)
         val appName = (appNameOption ?: "Cider").trim()
         if (!Regex("^[a-zA-Z][a-zA-Z0-9_]*(\\.[a-zA-Z][a-zA-Z0-9_]*)+$").matches(newPackage)) {
             throw PatchException("Invalid package name: $newPackage")
@@ -100,6 +109,29 @@ val changePackageNamePatch = patch(
                         if (label.isNotEmpty() && label == appLabel) n.setAttributeNS(ANDROID_NS, "android:label", appName)
                     }
                 }
+            }
+        }
+    }
+}
+
+/** Classes that compare the process name with the literal package name at startup. */
+private val PACKAGE_LITERAL_CLASSES = listOf(
+    "Lcom/tidal/android/application/TidalApp;",
+)
+
+private fun rewritePackageLiterals(newPackage: String) {
+    if (newPackage == ORIGINAL_PACKAGE) return
+    for (type in PACKAGE_LITERAL_CLASSES) {
+        val cls = mutableClassDefByOrNull(type) ?: continue
+        for (m in cls.methods) {
+            if (m.implementation == null) continue
+            val hits = m.instructions.withIndex().filter { (_, insn) ->
+                (insn.opcode == Opcode.CONST_STRING || insn.opcode == Opcode.CONST_STRING_JUMBO) &&
+                    ((insn as ReferenceInstruction).reference as? StringReference)?.string == ORIGINAL_PACKAGE
+            }.map { it.index }
+            for (idx in hits) {
+                val reg = (m.getInstruction(idx) as OneRegisterInstruction).registerA
+                m.replaceInstruction(idx, "const-string v$reg, \"$newPackage\"")
             }
         }
     }
