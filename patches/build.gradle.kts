@@ -2,12 +2,12 @@ group = "dev.materialtidal"
 
 patches {
     about {
-        name = "MaterialTidal Patches"
-        description = "Material 3 Expressive redesign and UX patches for TIDAL."
-        source = "https://github.com/ninocss/MaterialTidal.git"
-        author = "ninocss"
+        name = "CiderTidal Patches"
+        description = "Cider-style redesign for TIDAL, built on MaterialTidal by ninocss."
+        source = "https://github.com/memehammad/CiderTidal.git"
+        author = "memehammad (based on MaterialTidal by ninocss)"
         contact = "na"
-        website = "https://github.com/ninocss/MaterialTidal"
+        website = "https://github.com/memehammad/CiderTidal"
         license = "GPLv3"
     }
 }
