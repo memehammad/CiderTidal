@@ -5229,7 +5229,9 @@ public final class ExpressivePlayerView extends View {
             // Behind the cover, seen while it is swiped sideways and while the sheet opens. The same
             // picture as the reflections next to it, so no edge shows where the cover will come to rest
             Bitmap under = ciderSoftArt();
-            canvas.drawBitmap(under != null ? under : strong, null, c, ciderSoftPaint);
+            // Two pixels larger, so its soft edge rows end up below the reflections
+            bgDrawRect.set(c.left, c.top - 2f, c.right, c.bottom + 2f);
+            canvas.drawBitmap(under != null ? under : strong, null, bgDrawRect, ciderSoftPaint);
         }
         canvas.save();
         canvas.translate(dragX, 0f);
@@ -5250,6 +5252,35 @@ public final class ExpressivePlayerView extends View {
         canvas.restore();
     }
 
+    /**
+     * The wide colour field on the right is stretched, so next to the cover (and to the strip above
+     * it) a reflection at the cover's own size takes over and fades into the field.
+     */
+    private void drawCiderLandscapeSeam(Canvas canvas, Bitmap soft, int h, int al) {
+        RectF c = coverRect;
+        float l = c.right - 2f, end = c.right + 150f * density;
+        int layer = canvas.saveLayer(l, 0f, end, h, null);
+        ciderSoftPaint.setAlpha(al);
+        canvas.save();
+        canvas.clipRect(l, 0f, end - 3f, h);
+        canvas.scale(-1f, 1f, c.right, 0f);
+        bgDrawRect.set(c.left, c.top - 1f, c.right + 2f, c.bottom);
+        canvas.drawBitmap(soft, null, bgDrawRect, ciderSoftPaint);
+        if (c.top > 0.5f) {
+            canvas.clipRect(c.left, 0f, c.right + 3f, c.top);
+            canvas.scale(1f, -1f, 0f, c.top);
+            canvas.drawBitmap(soft, null, bgDrawRect, ciderSoftPaint);
+        }
+        canvas.restore();
+        ciderFadePaint.setXfermode(CIDER_DST_OUT);
+        ciderFadePaint.setAlpha(255);
+        ciderFadePaint.setShader(ciderEaseGradient(c.right + 8f * density, end, false));
+        canvas.drawRect(l - 1f, -1f, end + 1f, h + 1f, ciderFadePaint);
+        ciderFadePaint.setShader(null);
+        ciderFadePaint.setXfermode(null);
+        canvas.restoreToCount(layer);
+    }
+
     private void drawCiderLandscapeReflection(Canvas canvas, int w, int h, Bitmap soft, int al) {
         RectF c = coverRect;
         ciderSoftPaint.setAlpha(al);
@@ -5261,6 +5292,7 @@ public final class ExpressivePlayerView extends View {
         canvas.drawBitmap(soft, null, bgDrawRect, ciderSoftPaint);
         canvas.restore();
         float d = density;
+        drawCiderLandscapeSeam(canvas, soft, h, al);
         int sharp = Math.round(al * (1f - ciderEdgeBlur()));
         canvas.save();
         canvas.translate(coverDragX, 0f);
