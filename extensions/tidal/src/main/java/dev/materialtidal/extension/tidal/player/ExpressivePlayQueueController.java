@@ -1083,6 +1083,7 @@ final class ExpressivePlayQueueController {
         if (pq instanceof RecyclerView) {
             playQueueRv = (RecyclerView) pq;
             BY_RV.put(playQueueRv, this);
+            attachPullToDismiss(playQueueRv);
         }
         suggestionsContainer = ExpressiveMediaStyleKit.findView(
                 rootView, ExpressiveMediaStyleKit.getId(context, "suggestionsContainer"));
@@ -2105,6 +2106,7 @@ final class ExpressivePlayQueueController {
                 suggRoot, ExpressiveMediaStyleKit.getId(context, "recyclerView"));
         if (rv instanceof RecyclerView) {
             suggestionsRv = (RecyclerView) rv;
+            attachPullToDismiss(suggestionsRv);
             suggestionsRv.setTag(MaterialYouColorEngine.TAG_EXPRESSIVE_STYLED, Boolean.TRUE);
             BY_RV.put(suggestionsRv, this);
             // Remove TIDAL's 10dp bottom-margin ItemDecoration (gvh) so Suggested Tracks rows
@@ -3805,6 +3807,92 @@ final class ExpressivePlayQueueController {
         int x = (width - hw) / 2;
         int y = dp(10f);
         handleDrawable.setBounds(x, y, x + hw, y + hh);
+    }
+
+    private static final int TAG_PULL_DISMISS = 0x7A4D5481;
+
+    /** Pull down anywhere in a list that is scrolled to the top to drag the sheet closed. */
+    private void attachPullToDismiss(RecyclerView rv) {
+        if (rv == null || rv.getTag(TAG_PULL_DISMISS) != null) return;
+        rv.setTag(TAG_PULL_DISMISS, Boolean.TRUE);
+        final float slop = ViewConfiguration.get(context).getScaledTouchSlop();
+        rv.addOnItemTouchListener(new RecyclerView.OnItemTouchListener() {
+            private float startX;
+            private float startY;
+            private float lastDy;
+            private boolean dragging;
+            private VelocityTracker vt;
+
+            @Override
+            public boolean onInterceptTouchEvent(RecyclerView view, MotionEvent ev) {
+                if (dismissing || isDraggingItem) return false;
+                switch (ev.getActionMasked()) {
+                    case MotionEvent.ACTION_DOWN:
+                        startX = ev.getRawX();
+                        startY = ev.getRawY();
+                        dragging = false;
+                        lastDy = 0f;
+                        if (vt != null) vt.recycle();
+                        vt = VelocityTracker.obtain();
+                        vt.addMovement(ev);
+                        return false;
+                    case MotionEvent.ACTION_MOVE:
+                        if (vt != null) vt.addMovement(ev);
+                        float dy = ev.getRawY() - startY;
+                        float dx = ev.getRawX() - startX;
+                        if (dy > slop * 1.5f && dy > Math.abs(dx) * 1.4f && !view.canScrollVertically(-1)) {
+                            dragging = true;
+                            startY = ev.getRawY();
+                            if (menuOpen) setMenuOpen(false);
+                            return true;
+                        }
+                        return false;
+                    default:
+                        return false;
+                }
+            }
+
+            @Override
+            public void onTouchEvent(RecyclerView view, MotionEvent ev) {
+                if (!dragging) return;
+                if (vt != null) vt.addMovement(ev);
+                switch (ev.getActionMasked()) {
+                    case MotionEvent.ACTION_MOVE: {
+                        float rawDy = ev.getRawY() - startY;
+                        lastDy = Math.max(0f, rawDy);
+                        setSheetTranslation(lastDy);
+                        layoutHandle(rootView.getWidth(), lastDy / dpf(140f));
+                        break;
+                    }
+                    case MotionEvent.ACTION_UP:
+                    case MotionEvent.ACTION_CANCEL: {
+                        float vy = 0f;
+                        if (vt != null) {
+                            vt.computeCurrentVelocity(1000);
+                            vy = vt.getYVelocity();
+                            vt.recycle();
+                            vt = null;
+                        }
+                        layoutHandle(rootView.getWidth(), 0f);
+                        boolean fling = ev.getActionMasked() == MotionEvent.ACTION_UP
+                                && vy > dpf(900f) && lastDy > dpf(24f);
+                        if (lastDy > dpf(115f) || fling) {
+                            dismissSheetAnimated();
+                        } else {
+                            animateSheetBack();
+                        }
+                        dragging = false;
+                        break;
+                    }
+                    default:
+                        break;
+                }
+            }
+
+            @Override
+            public void onRequestDisallowInterceptTouchEvent(boolean disallow) {
+            }
+        });
     }
 
     private void attachChromeListeners() {
