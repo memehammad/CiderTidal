@@ -752,7 +752,7 @@ public final class ExpressiveMiniPlayerView extends View {
         float insetX = horizInsetDp() * density;
         float top = TOP_PAD_DP * density;
         float cardH = CARD_HEIGHT_DP * density;
-        float artSize = ART_SIZE_DP * density;
+        float artSize = (MaterialYouConfig.isCiderPlayerEnabled() ? 46f : ART_SIZE_DP) * density;
         float artPad = (cardH - artSize) * 0.5f;
         float artLeft = insetX + artPad;
         float artTop = top + artPad;
@@ -905,6 +905,14 @@ public final class ExpressiveMiniPlayerView extends View {
     }
 
     public void drawSheetBaseGlass(Canvas canvas, RectF sheetRect, float radius) {
+        if (MaterialYouConfig.isCiderPlayerEnabled()) {
+            // The same card colour as at rest, so nothing changes when the overlay takes over or lets go
+            int tint = resolveCurrentAccentStrength() > 0.01f ? resolveCurrentAccentRgb() : 0xFF8A7A6E;
+            fillPaint.setStyle(Paint.Style.FILL);
+            fillPaint.setColor(MaterialYouColorEngine.withAlpha(ciderMiniSurface(tint), 0xF2));
+            canvas.drawRoundRect(sheetRect, radius, radius, fillPaint);
+            return;
+        }
         int surfaceColor = MaterialYouColorEngine.getMiniPlayerSurfaceColor();
         int borderColor = MaterialYouColorEngine.getMiniPlayerBorderColor();
         int shadowBase = MaterialYouColorEngine.getNavbarShadowColor();
@@ -932,6 +940,10 @@ public final class ExpressiveMiniPlayerView extends View {
             float sheetRight,
             float alpha
     ) {
+        if (MaterialYouConfig.isCiderPlayerEnabled()) {
+            drawCiderSheetHeader(canvas, sheetLeft, sheetTop, sheetRight, alpha);
+            return;
+        }
         float cardH = CARD_HEIGHT_DP * density;
         float centerY = sheetTop + cardH * 0.5f;
         float artSize = ART_SIZE_DP * density;
@@ -988,6 +1000,38 @@ public final class ExpressiveMiniPlayerView extends View {
                 textMaxW,
                 MaterialYouColorEngine.withAlpha(titleColor, a255),
                 MaterialYouColorEngine.withAlpha(subtitleColor, a255));
+    }
+
+    private final RectF[] ciderKept = {new RectF(), new RectF(), new RectF(), new RectF()};
+
+    /** The Cider card's own buttons, title and wave, on top of the sheet while it leaves or reaches the dock. */
+    private void drawCiderSheetHeader(Canvas canvas, float left, float top, float right, float alpha) {
+        boolean pill = ExpressiveNavbarView.isPillBar();
+        float fold = CiderDockCollapse.get();
+        // Folded into the round cover there is no text to show
+        float detail = pill ? alpha : alpha * (1f - Math.max(0f, Math.min(1f, fold / 0.45f)));
+        if (detail <= 0.01f) {
+            return;
+        }
+        // These also are the touch areas of the card at rest
+        ciderKept[0].set(cardRect);
+        ciderKept[1].set(artRect);
+        ciderKept[2].set(playBtnRect);
+        ciderKept[3].set(nextBtnRect);
+        float cardH = CARD_HEIGHT_DP * density;
+        if (isFoldedAway() && foldedTarget(artRect)) {
+            cardH = artRect.height();
+        }
+        cardRect.set(left, top, right, top + cardH);
+        float artSize = Math.min(46f * density, cardH - 12f * density);
+        float pad = (cardH - artSize) * 0.5f;
+        artRect.set(left + pad, top + pad, left + pad + artSize, top + pad + artSize);
+        int tint = resolveCurrentAccentStrength() > 0.01f ? resolveCurrentAccentRgb() : 0xFF8A7A6E;
+        drawCiderMiniDetails(canvas, cardH, tint, detail, pill ? fold : 0f);
+        cardRect.set(ciderKept[0]);
+        artRect.set(ciderKept[1]);
+        playBtnRect.set(ciderKept[2]);
+        nextBtnRect.set(ciderKept[3]);
     }
 
     private static int resolveContrastPlayIcon(int bgColor, int preferredIcon) {
@@ -1350,10 +1394,7 @@ public final class ExpressiveMiniPlayerView extends View {
     private void drawCiderMini(Canvas canvas, float cardH, int accentRgb, float accentStrength, float fold) {
         float d = density;
         int tint = accentStrength > 0.01f ? accentRgb : 0xFF8A7A6E;
-        int bg = MaterialYouColorEngine.blendRgb(desaturate(tint, 0.45f), 0xFF262422, 0.55f);
-        int peach = MaterialYouColorEngine.blendRgb(tint, 0xFFFFFFFF, 0.80f);
-        int cream = MaterialYouColorEngine.blendRgb(tint, 0xFFFFFFFF, 0.86f);
-        int darkIcon = MaterialYouColorEngine.blendRgb(tint, 0xFF000000, 0.78f);
+        int bg = ciderMiniSurface(tint);
         float r = cardRect.height() * 0.5f;
 
         fillPaint.setStyle(Paint.Style.FILL);
@@ -1411,6 +1452,19 @@ public final class ExpressiveMiniPlayerView extends View {
         if (detail <= 0.01f) {
             return;
         }
+        drawCiderMiniDetails(canvas, cardH, tint, detail, plain);
+    }
+
+    private static int ciderMiniSurface(int tint) {
+        return MaterialYouColorEngine.blendRgb(desaturate(tint, 0.45f), 0xFF262422, 0.55f);
+    }
+
+    /** Buttons, title and wave of the card in {@link #cardRect}, right of the cover in {@link #artRect}. */
+    private void drawCiderMiniDetails(Canvas canvas, float cardH, int tint, float detail, float plain) {
+        float d = density;
+        int peach = MaterialYouColorEngine.blendRgb(tint, 0xFFFFFFFF, 0.80f);
+        int cream = MaterialYouColorEngine.blendRgb(tint, 0xFFFFFFFF, 0.86f);
+        int darkIcon = MaterialYouColorEngine.blendRgb(tint, 0xFF000000, 0.78f);
         int detailLayer = detail < 0.995f
                 ? canvas.saveLayerAlpha(cardRect, Math.round(255f * detail))
                 : canvas.save();
@@ -1447,7 +1501,7 @@ public final class ExpressiveMiniPlayerView extends View {
         canvas.drawText(t, textLeft, top + cardH * 0.36f, ciderMiniTitle);
         canvas.drawText(a, textLeft, top + cardH * 0.36f + 16f * d, ciderMiniArtist);
 
-        float prog = ExpressivePlayerView.sLastProgress;
+        float prog = dev.materialtidal.extension.tidal.player.ExpressivePlayerBridge.livePositionFraction();
         float waveY = top + cardH * 0.36f + 27f * d;
         if (plain < 0.5f && waveY + 4f * d < cardRect.bottom) {
             float split = prog < 0f ? maxW : textLeft + maxW * Math.max(0f, Math.min(1f, prog)) - textLeft;

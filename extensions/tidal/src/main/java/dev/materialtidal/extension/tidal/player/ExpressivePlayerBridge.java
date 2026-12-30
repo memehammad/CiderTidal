@@ -450,6 +450,39 @@ public final class ExpressivePlayerBridge {
         }
     }
 
+    private static final long LIVE_TICK_MS = 2500L;
+
+    /** Whether the player reported its position just now; it does not while casting. */
+    private static boolean hasLivePosition() {
+        return lastNativePosMs >= 0 && lastNativeDurMs > 0
+                && SystemClock.elapsedRealtime() - lastNativeElapsedMs < LIVE_TICK_MS;
+    }
+
+    private static long livePositionMs() {
+        long pos = lastNativePosMs;
+        if (hasLivePosition()
+                && "Playing".equalsIgnoreCase(ExpressiveScaffoldBridge.getLatestMiniPlayerPlayState())) {
+            pos += SystemClock.elapsedRealtime() - lastNativeElapsedMs;
+        }
+        return Math.max(0L, Math.min(lastNativeDurMs, pos));
+    }
+
+    /** Position for the mini player's wave, 0..1, or negative when unknown. */
+    public static float livePositionFraction() {
+        if (hasLivePosition()
+                || (ExpressivePlayerView.sLastProgress < 0f && lastNativePosMs >= 0 && lastNativeDurMs > 0)) {
+            return livePositionMs() / (float) lastNativeDurMs;
+        }
+        return ExpressivePlayerView.sLastProgress;
+    }
+
+    /** Gives the opening and closing player the current position instead of the last one the full player had. */
+    static void seedPosition(ExpressivePlayerView view, boolean hasTimes) {
+        if (hasLivePosition() || (!hasTimes && lastNativePosMs >= 0 && lastNativeDurMs > 0)) {
+            view.setPreviewPosition(livePositionMs(), lastNativeDurMs);
+        }
+    }
+
     public static void onPlaybackStartedMs(int positionMs, int durationMs) {
         long now = SystemClock.elapsedRealtime();
         lastNativePosMs = positionMs;

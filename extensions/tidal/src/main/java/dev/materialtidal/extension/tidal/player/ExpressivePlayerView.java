@@ -1253,6 +1253,19 @@ public final class ExpressivePlayerView extends View {
         });
     }
 
+    void setPreviewPosition(long posMs, long durMs) {
+        this.serverProgress = Math.max(0f, Math.min(1f, posMs / (float) Math.max(1L, durMs)));
+        this.progressTime = clockTime(posMs);
+        this.durationTime = clockTime(durMs);
+    }
+
+    private static String clockTime(long ms) {
+        long s = ms / 1000L;
+        return s >= 3600L
+                ? String.format(Locale.US, "%d:%02d:%02d", s / 3600L, (s % 3600L) / 60L, s % 60L)
+                : String.format(Locale.US, "%02d:%02d", s / 60L, s % 60L);
+    }
+
     public void syncPreviewFromMiniPlayer(
             String miniTitle,
             String miniArtist,
@@ -1264,6 +1277,7 @@ public final class ExpressivePlayerView extends View {
         boolean suppressInitialTransition = suppressNextCoverTransition;
         this.springsInitialized = false;
         ExpressivePlayerBridge.applyLatestToPreview(this);
+        ExpressivePlayerBridge.seedPosition(this, parseDurationSeconds(durationTime) > 0);
         this.favoriteFrac = this.isFavorite ? 1f : 0f;
         this.favoriteVel = 0f;
         this.shuffleFrac = this.isShuffleOn ? 1f : 0f;
