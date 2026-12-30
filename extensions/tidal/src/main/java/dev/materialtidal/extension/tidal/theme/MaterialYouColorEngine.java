@@ -2612,7 +2612,7 @@ public final class MaterialYouColorEngine {
         PaletteSnapshot snap = snapshot();
         int base = snap.surfaceBase;
         boolean light = snap.isLightMode;
-        int atmo = isEffectiveAmoledBlack()
+        int atmo = isEffectiveAmoledBlack() || MaterialYouConfig.isCiderBlack()
                 ? base
                 : blendRgb(base, snap.primaryContainer, light ? 0.16f : 0.20f);
         int argb;
@@ -2646,6 +2646,7 @@ public final class MaterialYouColorEngine {
         if (!MaterialYouConfig.isMaterialYouEnabled() || !MaterialYouConfig.isExpressiveArtistsEnabled()) {
             return original;
         }
+        if (MaterialYouConfig.isCiderLook() && !isLightMode()) return 0xFFFFFFFFL << 32;
         return ((long) getPrimaryAccent()) << 32;
     }
 
@@ -2656,6 +2657,7 @@ public final class MaterialYouColorEngine {
         if (!MaterialYouConfig.isMaterialYouEnabled() || !MaterialYouConfig.isExpressiveArtistsEnabled()) {
             return original;
         }
+        if (MaterialYouConfig.isCiderLook() && !isLightMode()) return 0xFF141414L << 32;
         return ((long) getOnPrimary()) << 32;
     }
 
@@ -2666,6 +2668,7 @@ public final class MaterialYouColorEngine {
         if (!MaterialYouConfig.isMaterialYouEnabled() || !MaterialYouConfig.isExpressiveArtistsEnabled()) {
             return original;
         }
+        if (MaterialYouConfig.isCiderLook()) return ((long) getSurfaceContainerHigh()) << 32;
         return ((long) withAlpha(
                 blendRgb(getSurfaceContainerHigh(), getPrimaryContainer(), 0.22f), 0xE6)) << 32;
     }

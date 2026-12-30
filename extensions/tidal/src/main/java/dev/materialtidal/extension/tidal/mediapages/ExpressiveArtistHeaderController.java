@@ -118,6 +118,7 @@ final class ExpressiveArtistHeaderController {
     }
 
     private ExpressiveArtistHeaderController(View itemView) {
+        if (MaterialYouConfig.isCiderLook()) paletteCtrl.useCiderPage();
         this.itemView = itemView;
         this.context = itemView.getContext();
         this.density = context.getResources().getDisplayMetrics().density;
@@ -197,7 +198,7 @@ final class ExpressiveArtistHeaderController {
         int screenW = context.getResources().getDisplayMetrics().widthPixels;
         int screenH = context.getResources().getDisplayMetrics().heightPixels;
         boolean isWide = cfg.smallestScreenWidthDp >= 600 || screenW > screenH;
-        boolean heroFade = MaterialYouConfig.isPlaylistHeroCoverFadeEnabled();
+        boolean heroFade = heroFade();
 
         if (heroFade) {
             heroCoverHeightPx = isWide
@@ -454,7 +455,7 @@ final class ExpressiveArtistHeaderController {
         }
         int range = Math.max(1, heroCoverHeightPx - dp(84f));
         float collapse = ExpressiveMediaStyleKit.clamp01(lastScrollY / (float) range);
-        if (MaterialYouConfig.isPlaylistHeroCoverFadeEnabled()) {
+        if (heroFade()) {
             float parallax = lastScrollY * 0.35f;
             if (artwork != null) {
                 artwork.setTranslationY(parallax);
@@ -573,7 +574,7 @@ final class ExpressiveArtistHeaderController {
     }
 
     private void updateTopSpacingForInsets() {
-        boolean heroFade = MaterialYouConfig.isPlaylistHeroCoverFadeEnabled();
+        boolean heroFade = heroFade();
         if (!heroFade) {
             heroCoverHeightPx = Math.round(statusBarInsetPx + dp(68f) + dp(220f) + dp(24f));
             if (artwork != null && artwork.getLayoutParams() instanceof FrameLayout.LayoutParams) {
@@ -598,6 +599,11 @@ final class ExpressiveArtistHeaderController {
         if (v != null && v.getParent() instanceof ViewGroup) {
             ((ViewGroup) v.getParent()).removeView(v);
         }
+    }
+
+    /** The artist photo always runs edge to edge in the Cider look. */
+    private static boolean heroFade() {
+        return MaterialYouConfig.isCiderLook() || MaterialYouConfig.isPlaylistHeroCoverFadeEnabled();
     }
 
     private int dp(float val) {

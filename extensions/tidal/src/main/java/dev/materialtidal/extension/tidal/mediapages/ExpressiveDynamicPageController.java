@@ -802,6 +802,7 @@ final class ExpressiveDynamicPageController {
         boolean mixDestroyed;
 
         MixHeaderController(View header) {
+            if (MaterialYouConfig.isCiderLook()) paletteCtrl.useCiderPage();
             this.header = header;
             bind();
             setupOverlay();

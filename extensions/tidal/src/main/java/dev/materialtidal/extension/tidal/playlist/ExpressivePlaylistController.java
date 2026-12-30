@@ -138,6 +138,11 @@ final class ExpressivePlaylistController implements ExpressivePlaylistBridge.Acc
     private boolean destroyed;
 
     private final PaletteTransitionController paletteCtrl = new PaletteTransitionController(this::syncAllColors);
+
+    {
+        if (MaterialYouConfig.isCiderLook()) paletteCtrl.useCiderPage();
+    }
+
     private final ExpressivePalette activePalette = paletteCtrl.active;
 
     ExpressivePlaylistController(View rootView) {
@@ -366,6 +371,7 @@ final class ExpressivePlaylistController implements ExpressivePlaylistBridge.Acc
             return;
         }
         headerRebuilt = true;
+        final boolean cider = MaterialYouConfig.isCiderLook();
 
         // Detach live views while keeping all TIDAL references + click listeners intact
         detachFromParent(artwork);
@@ -446,7 +452,7 @@ final class ExpressivePlaylistController implements ExpressivePlaylistBridge.Acc
                 if (MaterialYouConfig.isExpressiveCoverShapesEnabled()) {
                     ExpressiveCoverShapeViews.attachCollectionCover(artwork, rootView, idTitle, density);
                 } else {
-                    setShapeableImageCornerRadius(artwork, dpf(24f));
+                    setShapeableImageCornerRadius(artwork, dpf(cider ? 8f : 24f));
                 }
                 artwork.setElevation(dpf(10f));
                 int size = dp(220f);
@@ -471,9 +477,9 @@ final class ExpressivePlaylistController implements ExpressivePlaylistBridge.Acc
         // Title
         if (titleView != null) {
             disableSlidingTextMarquee(titleView);
-            titleView.setGravity(Gravity.START);
-            titleView.setTextAlignment(View.TEXT_ALIGNMENT_VIEW_START);
-            titleView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 28f);
+            titleView.setGravity(cider ? Gravity.CENTER_HORIZONTAL : Gravity.START);
+            titleView.setTextAlignment(cider ? View.TEXT_ALIGNMENT_CENTER : View.TEXT_ALIGNMENT_VIEW_START);
+            titleView.setTextSize(TypedValue.COMPLEX_UNIT_SP, cider ? 22f : 28f);
             titleView.setTypeface(titleView.getTypeface(), android.graphics.Typeface.BOLD);
             titleView.setLetterSpacing(-0.02f);
             titleView.setLineSpacing(dpf(2f), 1f);
@@ -495,7 +501,7 @@ final class ExpressivePlaylistController implements ExpressivePlaylistBridge.Acc
             disableSlidingTextMarquee(creatorsView);
             creatorsView.setMaxLines(1);
             creatorsView.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
-            creatorsView.setTextAlignment(View.TEXT_ALIGNMENT_VIEW_START);
+            creatorsView.setTextAlignment(cider ? View.TEXT_ALIGNMENT_CENTER : View.TEXT_ALIGNMENT_VIEW_START);
             creatorsView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f);
             creatorsView.setCompoundDrawablePadding(dp(4f));
             creatorsView.setPadding(0, 0, 0, 0);
@@ -504,13 +510,14 @@ final class ExpressivePlaylistController implements ExpressivePlaylistBridge.Acc
                     ViewGroup.LayoutParams.WRAP_CONTENT
             );
             lp.topMargin = dp(6f);
+            if (cider) lp.gravity = Gravity.CENTER_HORIZONTAL;
             foregroundColumn.addView(creatorsView, lp);
         }
 
         // Description
         if (descriptionView != null) {
-            descriptionView.setGravity(Gravity.START);
-            descriptionView.setTextAlignment(View.TEXT_ALIGNMENT_VIEW_START);
+            descriptionView.setGravity(cider ? Gravity.CENTER_HORIZONTAL : Gravity.START);
+            descriptionView.setTextAlignment(cider ? View.TEXT_ALIGNMENT_CENTER : View.TEXT_ALIGNMENT_VIEW_START);
             descriptionView.setMaxLines(2);
             descriptionView.setEllipsize(TextUtils.TruncateAt.END);
             descriptionView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f);
@@ -527,7 +534,7 @@ final class ExpressivePlaylistController implements ExpressivePlaylistBridge.Acc
         // Metadata Row (duration/tracks + fans)
         metadataRow = new LinearLayout(context);
         metadataRow.setOrientation(LinearLayout.HORIZONTAL);
-        metadataRow.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
+        metadataRow.setGravity(Gravity.CENTER_VERTICAL | (cider ? Gravity.CENTER_HORIZONTAL : Gravity.START));
         if (playlistInfoView != null) {
             playlistInfoView.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
             playlistInfoView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);

@@ -141,6 +141,17 @@ public final class ExpressiveMediaStyleKit {
             copyPalette(active, target);
         }
 
+        private boolean ciderPage;
+
+        /** Cider pages: one flat colour from the cover with white type and controls. */
+        public void useCiderPage() {
+            ciderPage = true;
+            ExpressivePalette neutral = buildMonetPalette();
+            neutral.primaryAccent = 0xFF808080;
+            copyPalette(toCiderPage(neutral), active);
+            copyPalette(active, target);
+        }
+
         /** Optional stable media/cover identifier for O(1) palette cache lookups. */
         public void setMediaKey(String mediaKey) {
             this.mediaKey = mediaKey;
@@ -221,6 +232,9 @@ public final class ExpressiveMediaStyleKit {
         public void animateTo(ExpressivePalette next) {
             if (destroyed || next == null) {
                 return;
+            }
+            if (ciderPage) {
+                next = toCiderPage(next);
             }
             if (animator != null) {
                 animator.cancel();
@@ -406,6 +420,36 @@ public final class ExpressiveMediaStyleKit {
     }
 
     // ---- Dynamic Palette Derivation & Interpolation ----
+
+    private static ExpressivePalette toCiderPage(ExpressivePalette from) {
+        ExpressivePalette p = new ExpressivePalette();
+        copyPalette(from, p);
+        int flat = ciderFlatTone(from.primaryAccent);
+        p.surfaceBase = flat;
+        p.atmosphericTint = flat;
+        p.surfaceContainer = MaterialYouColorEngine.blendRgb(flat, 0xFFFFFFFF, 0.08f);
+        p.surfaceContainerHigh = MaterialYouColorEngine.blendRgb(flat, 0xFFFFFFFF, 0.17f);
+        p.primaryAccent = 0xFFFFFFFF;
+        p.onPrimary = MaterialYouColorEngine.blendRgb(flat, 0xFF000000, 0.55f);
+        p.shuffleBg = p.surfaceContainerHigh;
+        p.shuffleFg = 0xFFFFFFFF;
+        p.secondaryTileBg = p.surfaceContainer;
+        p.secondaryActiveBg = MaterialYouColorEngine.blendRgb(flat, 0xFFFFFFFF, 0.30f);
+        p.secondaryOutline = 0x00FFFFFF;
+        p.outlineVariant = 0x33FFFFFF;
+        p.onSurface = 0xFFFFFFFF;
+        p.onSurfaceVariant = MaterialYouColorEngine.blendRgb(flat, 0xFFFFFFFF, 0.70f);
+        return p;
+    }
+
+    /** Clearly coloured but dark enough for white type; grey covers stay grey. */
+    public static int ciderFlatTone(int accent) {
+        float[] hsv = new float[3];
+        android.graphics.Color.colorToHSV(accent, hsv);
+        hsv[1] = hsv[1] < 0.12f ? hsv[1] : Math.min(0.88f, 0.25f + hsv[1] * 0.75f);
+        hsv[2] = 0.31f;
+        return android.graphics.Color.HSVToColor(hsv);
+    }
 
     public static ExpressivePalette buildMonetPalette() {
         ExpressivePalette p = new ExpressivePalette();

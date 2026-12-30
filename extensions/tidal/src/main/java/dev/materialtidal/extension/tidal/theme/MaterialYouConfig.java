@@ -687,6 +687,7 @@ public final class MaterialYouConfig {
     }
 
     public static boolean defaultPlaylistHeroCoverFadeEnabled() {
+        if (isCiderLook()) return false; // Cider shows a square cover, not a full-width one
         return true;
     }
 

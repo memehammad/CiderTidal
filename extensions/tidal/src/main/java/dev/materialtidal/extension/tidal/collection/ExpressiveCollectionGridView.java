@@ -1,5 +1,6 @@
 package dev.materialtidal.extension.tidal.collection;
 
+import dev.materialtidal.extension.tidal.theme.MaterialYouConfig;
 import android.animation.ValueAnimator;
 import android.content.Context;
 import android.content.res.Resources;
@@ -294,7 +295,80 @@ public final class ExpressiveCollectionGridView extends View {
         ));
     }
 
+    /** Cider look: grouped rows 3dp apart; two columns when there is room for them. */
+    private int layoutCiderRows(int totalWidth) {
+        float side = dp(16f);
+        float gap = dp(3f);
+        float rowH = dp(60f) + Math.max(0f, Math.min(0.45f, fontScale - 1f)) * dp(18f);
+        int count = tiles.size();
+        int cols = totalWidth >= dp(600f) ? 2 : 1;
+        int rows = (count + cols - 1) / cols;
+        float colW = (totalWidth - side * 2f - (cols - 1) * dp(12f)) / cols;
+        float top = dp(8f);
+        for (int i = 0; i < count; i++) {
+            Tile t = tiles.get(i);
+            int col = i / rows;
+            int row = i % rows;
+            float x = side + col * (colW + dp(12f));
+            float y = top + row * (rowH + gap);
+            t.bounds.set(x, y, x + colW, y + rowH);
+            boolean lastInCol = row == rows - 1 || i == count - 1;
+            float outer = dp(20f);
+            float inner = dp(5f);
+            float rt = row == 0 ? outer : inner;
+            float rb = lastInCol ? outer : inner;
+            t.clipPath.reset();
+            t.clipPath.addRoundRect(t.bounds, new float[]{rt, rt, rt, rt, rb, rb, rb, rb}, Path.Direction.CW);
+        }
+        lastLayoutWidth = totalWidth;
+        return Math.round(top + rows * rowH + (rows - 1) * gap + dp(12f));
+    }
+
+    private void drawCiderRow(Canvas canvas, Tile t) {
+        RectF b = t.bounds;
+        if (b.isEmpty()) return;
+        boolean dimmed = isOffline && t.role != ROLE_DOWNLOADS;
+        int fg = MaterialYouColorEngine.withAlpha(MaterialYouColorEngine.getOnSurface(), dimmed ? 0x60 : 0xFF);
+        fillPaint.setShader(null);
+        fillPaint.setAlpha(255);
+        fillPaint.setColor(MaterialYouColorEngine.blendRgb(MaterialYouColorEngine.getSurfaceContainer(),
+                MaterialYouColorEngine.getSurfaceContainerHighest(), Math.max(0f, Math.min(1f, t.pressProgress)) * 0.6f));
+        canvas.drawPath(t.clipPath, fillPaint);
+        float cy = b.centerY();
+        float icon = dp(24f);
+        boolean rtl = getLayoutDirection() == LAYOUT_DIRECTION_RTL;
+        float iconX = rtl ? b.right - dp(18f) - icon : b.left + dp(18f);
+        drawPlainIcon(canvas, t.iconDrawable, iconX, cy - icon * 0.5f, icon, fg, false);
+        textPaint.setTypeface(stdTypeface);
+        textPaint.setTextSize(dp(16f) * fontScale);
+        textPaint.setColor(fg);
+        float textW = b.width() - dp(18f + 24f + 18f + 44f);
+        String label = TextUtils.ellipsize(t.label, textPaint, textW, TextUtils.TruncateAt.END).toString();
+        Paint.FontMetrics fm = textPaint.getFontMetrics();
+        float base = cy - (fm.ascent + fm.descent) * 0.5f;
+        float x = rtl ? iconX - dp(18f) - textPaint.measureText(label) : iconX + icon + dp(18f);
+        canvas.drawText(label, x, base, textPaint);
+        float chev = dp(20f);
+        drawPlainIcon(canvas, chevronDrawable, rtl ? b.left + dp(14f) : b.right - dp(14f) - chev, cy - chev * 0.5f,
+                chev, MaterialYouColorEngine.withAlpha(MaterialYouColorEngine.getOnSurface(), 0x80), rtl);
+    }
+
+    private static void drawPlainIcon(Canvas canvas, Drawable d, float x, float y, float size, int color, boolean mirror) {
+        if (d == null) return;
+        canvas.save();
+        canvas.translate(x, y);
+        if (mirror) canvas.scale(-1f, 1f, size * 0.5f, size * 0.5f);
+        d.setTint(color);
+        d.setAlpha(255);
+        d.setBounds(0, 0, Math.round(size), Math.round(size));
+        d.draw(canvas);
+        canvas.restore();
+    }
+
     private int layoutTiles(int totalWidth) {
+        if (MaterialYouConfig.isCiderLook()) {
+            return layoutCiderRows(totalWidth);
+        }
         float padH = dp(16f);
         float padTop = dp(10f);
         float padBottom = dp(8f);
@@ -392,6 +466,11 @@ public final class ExpressiveCollectionGridView extends View {
         }
         if (lastLayoutWidth != width) {
             layoutTiles(width);
+        }
+
+        if (MaterialYouConfig.isCiderLook()) {
+            for (int i = 0, n = tiles.size(); i < n; i++) drawCiderRow(canvas, tiles.get(i));
+            return;
         }
 
         boolean light = MaterialYouColorEngine.isLightMode();

@@ -117,6 +117,7 @@ final class ExpressiveAlbumHeaderController implements ExpressivePlaylistBridge.
     }
 
     private ExpressiveAlbumHeaderController(View itemView) {
+        if (cider()) paletteCtrl.useCiderPage();
         this.itemView = itemView;
         this.context = itemView.getContext();
         this.density = context.getResources().getDisplayMetrics().density;
@@ -662,18 +663,12 @@ final class ExpressiveAlbumHeaderController implements ExpressivePlaylistBridge.
 
     @Override
     public int getPrimaryAccent() {
+        // On a Cider page white is the text colour, so the playing track gets a tint of the cover
+        if (cider()) return MaterialYouColorEngine.blendRgb(activePalette.surfaceBase, 0xFFFFFFFF, 0.72f);
         return activePalette.primaryAccent;
     }
 
     private void syncAllColors() {
-        if (cider()) {
-            // Cider: one flat page colour taken from the artwork, white type on top
-            int flat = ciderFlatTone(activePalette.primaryAccent);
-            activePalette.surfaceBase = flat;
-            activePalette.atmosphericTint = flat;
-            activePalette.onSurface = 0xFFFFFFFF;
-            activePalette.onSurfaceVariant = 0xB3FFFFFF;
-        }
         itemView.setBackgroundColor(activePalette.surfaceBase);
         if (fadeOverlay != null) {
             fadeOverlay.setColors(activePalette.surfaceBase, activePalette.atmosphericTint);
@@ -721,15 +716,6 @@ final class ExpressiveAlbumHeaderController implements ExpressivePlaylistBridge.
         if (cider()) {
             styleCiderButtons();
         }
-    }
-
-    static int ciderFlatTone(int accent) {
-        float[] hsv = new float[3];
-        android.graphics.Color.colorToHSV(accent, hsv);
-        // Clearly coloured but dark enough for white type; grey covers stay grey
-        hsv[1] = hsv[1] < 0.12f ? hsv[1] : Math.min(0.88f, 0.25f + hsv[1] * 0.75f);
-        hsv[2] = 0.31f;
-        return android.graphics.Color.HSVToColor(hsv);
     }
 
     String getArtistText() {
