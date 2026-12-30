@@ -150,6 +150,24 @@ public final class ExpressiveMediaStyleKit {
             copyPalette(active, target);
         }
 
+        /** Starts right away in the colour of a cover that is already known. */
+        public void startCiderPage(int accent) {
+            useCiderPage();
+            if (accent != 0) {
+                ExpressivePalette p = buildMonetPalette();
+                p.primaryAccent = accent;
+                firstApplied = true;
+                copyPalette(toCiderPage(p), active);
+                copyPalette(active, target);
+            }
+        }
+
+        public void moveCiderPage(int accent) {
+            ExpressivePalette p = buildMonetPalette();
+            p.primaryAccent = accent;
+            animateTo(p);
+        }
+
         private String pageKey;
 
         /** Names the page. One that was open before starts in its own colour instead of finding it again. */

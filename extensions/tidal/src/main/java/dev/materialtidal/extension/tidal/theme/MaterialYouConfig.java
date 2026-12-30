@@ -421,7 +421,7 @@ public final class MaterialYouConfig {
 
     /** Floating toolbar (search inside the dock) or pill bar (search as its own round button). */
     public static int getCiderDockStyle() {
-        return PatchSettingsPrefs.getInt(PatchSettingsPrefs.OPT_CIDER_DOCK_STYLE, CIDER_DOCK_FLOATING);
+        return PatchSettingsPrefs.getInt(PatchSettingsPrefs.OPT_CIDER_DOCK_STYLE, CIDER_DOCK_PILL_BAR);
     }
 
     /** Side of the search button in the pill bar and of the folded cover in the floating toolbar. */

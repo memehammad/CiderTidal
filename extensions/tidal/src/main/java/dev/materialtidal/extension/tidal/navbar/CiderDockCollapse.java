@@ -66,6 +66,15 @@ public final class CiderDockCollapse {
         miniRef = new WeakReference<>(view);
     }
 
+    /** Height the mini player has given back by dropping into the dock row; two bars become one. */
+    static int freedHeightPx() {
+        ExpressiveMiniPlayerView mini = miniRef.get();
+        if (mini == null || !mini.isShown()) {
+            return 0;
+        }
+        return Math.round(getDrop() * mini.getHeight());
+    }
+
     static boolean isEnabled() {
         return MaterialYouConfig.isCiderPlayerEnabled() && MaterialYouConfig.isCiderScrollCollapseEnabled();
     }

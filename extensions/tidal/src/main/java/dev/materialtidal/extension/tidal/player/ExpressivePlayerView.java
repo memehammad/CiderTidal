@@ -714,6 +714,10 @@ public final class ExpressivePlayerView extends View {
     @Override
     protected void onAttachedToWindow() {
         super.onAttachedToWindow();
+        if (!isPreviewInstance && isCiderMode()) {
+            dev.materialtidal.extension.tidal.sheets.ExpressiveSheetsBridge.clearBackdrop(
+                    dev.materialtidal.extension.tidal.sheets.ExpressiveSheetsBridge.findSheetOf(this));
+        }
         requestApplyInsets();
         refreshReducedMotion();
         syncSystemBarsForPalette(targetPalette);
@@ -2574,6 +2578,9 @@ public final class ExpressivePlayerView extends View {
         if (next == null) {
             return;
         }
+        if (!isPreviewInstance && isCiderMode()) {
+            ExpressivePlayQueueController.onCoverAccent(ciderAccent(next));
+        }
         if (!hasInitialPalette || isPreviewInstance || targetPalette == next) {
             hasInitialPalette = true;
             startPalette = next;
@@ -3621,6 +3628,7 @@ public final class ExpressivePlayerView extends View {
         removeCallbacks(ciderBarReset);
         if (ciderBarAnim != null) ciderBarAnim.cancel();
         ciderBarOffset = 0f;
+        ciderSheetActive = false;
         ciderBarPull = false;
         ciderBarPullFired = false;
         isAnimating = false;
@@ -4725,7 +4733,11 @@ public final class ExpressivePlayerView extends View {
         return isCiderMode() && !ciderLandscape && ciderBarOffset > 0.5f;
     }
 
-    private final Runnable ciderBarReset = this::animateCiderBarBack;
+    private final Runnable ciderBarReset = () -> {
+        if (!ExpressivePlayQueueController.isSheetReady()) {
+            animateCiderBarBack();
+        }
+    };
 
     private void animateCiderBarTo(float target, long duration, android.animation.TimeInterpolator curve) {
         if (ciderBarAnim != null) ciderBarAnim.cancel();
@@ -4734,27 +4746,102 @@ public final class ExpressivePlayerView extends View {
         ciderBarAnim.setInterpolator(curve);
         ciderBarAnim.addUpdateListener(an -> {
             ciderBarOffset = Math.max(0f, (float) an.getAnimatedValue());
+            ExpressivePlayQueueController.onSheetMoved();
             invalidate();
         });
         ciderBarAnim.start();
     }
 
     private void animateCiderBarBack() {
-        removeCallbacks(ciderBarReset);
-        if (ciderBarOffset <= 0.5f) {
-            ciderBarOffset = 0f;
-            invalidate();
-            return;
-        }
-        animateCiderBarTo(0f, 300L, new android.view.animation.DecelerateInterpolator(1.8f));
+        settleCiderSheet(false);
     }
 
-    /** Carries on upwards while the real queue sheet slides in, then settles unseen behind it. */
-    private void animateCiderBarOpen() {
-        animateCiderBarTo(Math.max(ciderBarOffset, 260f * density), 220L,
-                new android.view.animation.DecelerateInterpolator(1.4f));
+    // ---- "Up next" is one sheet: the bar here and TIDAL's queue window share this offset ----
+
+    private float ciderSheetTravel;
+    private boolean ciderSheetActive;
+
+    boolean isCiderSheetActive() {
+        return ciderSheetActive;
+    }
+
+    private void openCiderSheet() {
+        int[] loc = new int[2];
+        getLocationOnScreen(loc);
+        float sheetH = getResources().getDisplayMetrics().heightPixels * 0.88f;
+        ciderSheetTravel = Math.max(120f * density, bottomCapsuleRect.top - (getHeight() - sheetH));
+        ciderSheetActive = true;
+        ExpressivePlayQueueController.beginSheet(this);
+        ExpressivePlayerBridge.dispatchSimpleEvent(ExpressivePlayerBridge.ACTION_QUEUE);
+    }
+
+    /** The queue window is laid out; {@code top} is where its sheet rests, on the screen. */
+    void onCiderSheetReady(float top) {
+        int[] loc = new int[2];
+        getLocationOnScreen(loc);
+        float p = getCiderSheetProgress();
+        ciderSheetTravel = Math.max(120f * density, loc[1] + bottomCapsuleRect.top - top);
+        if (p >= 0.999f) {
+            ciderBarOffset = ciderSheetTravel;
+        }
+        invalidate();
+    }
+
+    /** The queue window went away without the sheet having been pulled down. */
+    void onCiderSheetGone() {
+        ciderSheetActive = false;
+        if (ciderBarOffset > 0.5f && (ciderBarAnim == null || !ciderBarAnim.isRunning())) {
+            animateCiderBarTo(0f, 220L, new android.view.animation.DecelerateInterpolator(1.8f));
+        }
+    }
+
+    float getCiderSheetTravel() {
+        return ciderSheetTravel;
+    }
+
+    float getCiderSheetOffset() {
+        return ciderBarOffset;
+    }
+
+    float getCiderSheetProgress() {
+        return ciderSheetTravel <= 0f ? 0f : Math.max(0f, Math.min(1f, ciderBarOffset / ciderSheetTravel));
+    }
+
+    void setCiderSheetOffset(float offset) {
+        if (ciderBarAnim != null) ciderBarAnim.cancel();
+        ciderBarOffset = Math.max(0f, Math.min(ciderSheetTravel, offset));
+        ExpressivePlayQueueController.onSheetMoved();
+        invalidate();
+    }
+
+    void settleCiderSheet(boolean open) {
         removeCallbacks(ciderBarReset);
-        postDelayed(ciderBarReset, 650L);
+        float p = getCiderSheetProgress();
+        float way = open ? 1f - p : p;
+        animateCiderBarTo(open ? ciderSheetTravel : 0f, Math.round(170f + 210f * way),
+                new android.view.animation.DecelerateInterpolator(1.9f));
+        ciderBarAnim.addListener(new android.animation.AnimatorListenerAdapter() {
+            private boolean cancelled;
+
+            @Override
+            public void onAnimationCancel(android.animation.Animator a) {
+                cancelled = true;
+            }
+
+            @Override
+            public void onAnimationEnd(android.animation.Animator a) {
+                if (cancelled) return;
+                if (!open) {
+                    ciderSheetActive = false;
+                    ExpressivePlayQueueController.onSheetClosed();
+                } else if (!ExpressivePlayQueueController.isSheetReady()) {
+                    postDelayed(ciderBarReset, 1500L);
+                } else {
+                    ciderBarOffset = ciderSheetTravel;
+                    ExpressivePlayQueueController.onSheetMoved();
+                }
+            }
+        });
     }
 
     /**
@@ -4764,35 +4851,44 @@ public final class ExpressivePlayerView extends View {
     private void drawCiderLiftedBar(Canvas canvas, int w, int h) {
         float off = ciderBarOffset;
         float k = Math.min(1f, off / CIDER_BAR_ARM_DP / density);
+        float p = getCiderSheetProgress();
         float r = 28f * density;
-        RectF b = bottomCapsuleRect;
-        float top = b.top - off;
+        float top = bottomCapsuleRect.top - off;
+
+        // The player steps back as the sheet comes up
+        fillPaint.setShader(null);
+        fillPaint.setStyle(Paint.Style.FILL);
+        fillPaint.setColor(MaterialYouColorEngine.withAlpha(0xFF000000, Math.round(0x80 * p)));
+        canvas.drawRect(0f, 0f, w, h, fillPaint);
+        if (p > 0.999f && ExpressivePlayQueueController.isSheetReady()) {
+            return;
+        }
 
         ciderSheetPath.reset();
         ciderSheetPath.addRoundRect(0f, top, w, h + r, r, r, Path.Direction.CW);
-
-        // Controls step back a little as the sheet comes up
-        fillPaint.setShader(null);
-        fillPaint.setStyle(Paint.Style.FILL);
-        fillPaint.setColor(MaterialYouColorEngine.withAlpha(0xFF000000, Math.round(0x38 * k)));
-        canvas.drawRect(0f, 0f, w, h, fillPaint);
-
         canvas.save();
         canvas.clipPath(ciderSheetPath);
-        drawCiderBackground(canvas, w, h, 1f);
-        canvas.drawColor(MaterialYouColorEngine.withAlpha(0xFFFFFFFF, Math.round(0x17 + 0x10 * k)));
-        canvas.translate(0f, -off);
-        drawCiderBarContent(canvas, k);
-
-        // Revealed under the row: what letting go will do
-        float hint = smoothstep(0.35f, 1f, k);
-        if (hint > 0.01f) {
-            boolean de = "de".equals(Locale.getDefault().getLanguage());
-            ciderBarBoldPaint.setColor(MaterialYouColorEngine.withAlpha(CIDER_FG, Math.round(255f * hint)));
-            canvas.drawText(de ? "Als N\u00e4chstes" : "Up Next", ciderBarTextRect.left,
-                    ciderBarTextRect.bottom + 34f * density + (1f - hint) * 10f * density, ciderBarBoldPaint);
+        float flat = smoothstep(0.02f, 0.22f, p);
+        if (flat < 0.999f) {
+            drawCiderBackground(canvas, w, h, 1f);
+            canvas.drawColor(MaterialYouColorEngine.withAlpha(0xFFFFFFFF, 0x17));
+        }
+        canvas.drawColor(MaterialYouColorEngine.withAlpha(
+                dev.materialtidal.extension.tidal.playlist.ExpressiveMediaStyleKit.ciderFlatTone(ciderAccent(targetPalette)),
+                Math.round(255f * flat)));
+        float text = 1f - smoothstep(0.05f, 0.20f, p);
+        if (text > 0.01f) {
+            canvas.translate(0f, -off);
+            int layer = canvas.saveLayerAlpha(0f, bottomCapsuleRect.top, w, bottomCapsuleRect.bottom,
+                    Math.round(255f * text));
+            drawCiderBarContent(canvas, k);
+            canvas.restoreToCount(layer);
         }
         canvas.restore();
+    }
+
+    private int ciderAccent(PlayerPalette p) {
+        return p == null ? 0xFF808080 : p.blurWashColor | 0xFF000000;
     }
 
     private static final float CIDER_BAR_ARM_DP = 90f;
@@ -8540,6 +8636,7 @@ public final class ExpressivePlayerView extends View {
                 if (ciderBarAnim != null) ciderBarAnim.cancel();
                 activeHitTarget = HIT_NONE;
                 java.util.Arrays.fill(buttonPress, 0f);
+                openCiderSheet();
             }
             if (ciderBarPullFired) {
                 long t = event.getEventTime();
@@ -8548,32 +8645,25 @@ public final class ExpressivePlayerView extends View {
                     ciderBarVel = 0.6f * ciderBarVel + 0.4f * ((ciderBarLastY - y) * 1000f / dt);
                     ciderBarLastY = y;
                     ciderBarLastT = t;
-                    float raw = Math.max(0f, ciderBarDownY - y - 10f * density);
-                    float max = 160f * density;
-                    float pull = raw < max ? raw : max + (raw - max) * 0.25f;
-                    boolean wasArmed = ciderBarOffset >= CIDER_BAR_ARM_DP * density;
-                    ciderBarOffset = pull;
-                    if (!wasArmed && pull >= CIDER_BAR_ARM_DP * density) {
-                        performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
-                    }
-                    invalidate();
+                    setCiderSheetOffset(ciderBarDownY - y - 10f * density);
                 } else if (am == MotionEvent.ACTION_UP || am == MotionEvent.ACTION_CANCEL) {
-                    boolean open = am == MotionEvent.ACTION_UP
-                            && (ciderBarOffset >= CIDER_BAR_ARM_DP * density
-                                || (ciderBarVel > 1100f * density / 3f && ciderBarOffset > 24f * density));
+                    float flick = 370f * density;
+                    boolean open = ciderBarVel > flick
+                            || (ciderBarVel > -flick && getCiderSheetProgress() > 0.22f);
                     if (open) {
                         performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK);
-                        ExpressivePlayerBridge.dispatchSimpleEvent(ExpressivePlayerBridge.ACTION_QUEUE);
-                        animateCiderBarOpen();
-                    } else {
-                        animateCiderBarBack();
                     }
+                    settleCiderSheet(open);
                     ciderBarPull = false;
                     ciderBarPullFired = false;
                     invalidate();
                 }
                 return true;
             }
+        }
+
+        if (handleCiderCloseDrag(event)) {
+            return true;
         }
 
         switch (event.getActionMasked()) {
@@ -8836,6 +8926,120 @@ public final class ExpressivePlayerView extends View {
         }
     }
 
+    private boolean closeArmed;
+    private boolean closeDragging;
+    private float closeStartRawY;
+    private float closeLastRawY;
+    private long closeLastT;
+    private float closeVel;
+    private android.app.Dialog closeSheet;
+
+    /** Pulling the player down runs our own opening animation backwards instead of sliding TIDAL's sheet. */
+    private boolean handleCiderCloseDrag(MotionEvent event) {
+        int action = event.getActionMasked();
+        float rawY = event.getRawY();
+        if (action == MotionEvent.ACTION_DOWN) {
+            closeDragging = false;
+            closeArmed = false;
+            if (!isCiderMode() || isPreviewInstance || lyricsReveal > 0.05f) {
+                return false;
+            }
+            int hit = hitTest(event.getX(), event.getY());
+            if (hit == HIT_SEEKBAR || hit == HIT_LYRICS_AREA || hit == HIT_DESKTOP_QUEUE_AREA
+                    || hit == HIT_DESKTOP_VOLUME_SLIDER) {
+                return false;
+            }
+            closeSheet = dev.materialtidal.extension.tidal.sheets.ExpressiveSheetsBridge.findSheetOf(this);
+            closeArmed = closeSheet != null && dev.materialtidal.extension.tidal.navbar
+                    .ExpressiveMiniPlayerExpandOverlayView.canDriveClosing();
+            if (closeArmed && getParent() != null) {
+                getParent().requestDisallowInterceptTouchEvent(true);
+            }
+            return false;
+        }
+        if (!closeArmed) {
+            return false;
+        }
+        if (action == MotionEvent.ACTION_POINTER_DOWN && !closeDragging) {
+            closeArmed = false;
+            return false;
+        }
+        if (action == MotionEvent.ACTION_MOVE) {
+            if (!closeDragging) {
+                float dx = event.getX() - downX;
+                float dy = event.getY() - downY;
+                if (isSwipingCover || isScrubbing || dy < touchSlop || dy < Math.abs(dx) * 1.2f) {
+                    return false;
+                }
+                if (!dev.materialtidal.extension.tidal.navbar.ExpressiveMiniPlayerExpandOverlayView.beginClosingDrag()) {
+                    closeArmed = false;
+                    return false;
+                }
+                closeDragging = true;
+                closeStartRawY = rawY;
+                closeLastRawY = rawY;
+                closeLastT = event.getEventTime();
+                closeVel = 0f;
+                activeHitTarget = HIT_NONE;
+                java.util.Arrays.fill(buttonPress, 0f);
+                // Two frames for the animated player to be on screen before the real one goes
+                postOnAnimation(() -> postOnAnimation(() -> {
+                    if (closeDragging || !closeArmed) setSheetShown(false);
+                }));
+                return true;
+            }
+            long t = event.getEventTime();
+            if (t > closeLastT) {
+                closeVel = 0.5f * closeVel + 0.5f * ((rawY - closeLastRawY) * 1000f / (t - closeLastT));
+                closeLastRawY = rawY;
+                closeLastT = t;
+            }
+            dev.materialtidal.extension.tidal.navbar.ExpressiveMiniPlayerExpandOverlayView
+                    .updateClosingDrag(rawY - closeStartRawY);
+            return true;
+        }
+        if (closeDragging && (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL)) {
+            closeDragging = false;
+            float vel = event.getEventTime() - closeLastT > 80L ? 0f : closeVel;
+            boolean close = dev.materialtidal.extension.tidal.navbar.ExpressiveMiniPlayerExpandOverlayView.endClosingDrag(
+                    rawY - closeStartRawY, vel, action == MotionEvent.ACTION_CANCEL, () -> {
+                        closeArmed = true;
+                        setSheetShown(true);
+                    });
+            // From here on "armed" only means: the real player may be shown again
+            closeArmed = false;
+            if (close) {
+                performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK);
+                final android.app.Dialog sheet = closeSheet;
+                // Leave the window up until the animated player has taken over
+                postOnAnimation(() -> postOnAnimation(() -> postOnAnimation(() -> {
+                    try {
+                        sheet.onBackPressed();
+                    } catch (Throwable ignored) {
+                    }
+                })));
+                postDelayed(() -> {
+                    // TIDAL kept its sheet: show it rather than leave an invisible window on top
+                    if (isAttachedToWindow() && sheet.isShowing()) {
+                        setSheetShown(true);
+                    }
+                }, 1200L);
+            }
+            return true;
+        }
+        if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
+            closeArmed = false;
+        }
+        return closeDragging;
+    }
+
+    private void setSheetShown(boolean shown) {
+        View root = getRootView();
+        if (root != null) {
+            root.setAlpha(shown ? 1f : 0f);
+        }
+    }
+
     private void updateVolumeFromX(float x) {
         float sL = desktopVolumeSliderRect.left + 5f * density;
         float sR = desktopVolumeSliderRect.right - 5f * density;
@@ -9031,6 +9235,9 @@ public final class ExpressivePlayerView extends View {
                         refreshDesktopQueueAndSpec(true);
                     }
                     startAnimationLoop();
+                } else if (isCiderMode() && !ciderLandscape) {
+                    openCiderSheet();
+                    settleCiderSheet(true);
                 } else {
                     ExpressivePlayerBridge.dispatchSimpleEvent(ExpressivePlayerBridge.ACTION_QUEUE);
                 }

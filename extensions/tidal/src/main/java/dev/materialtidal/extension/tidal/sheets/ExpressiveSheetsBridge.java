@@ -183,9 +183,42 @@ public final class ExpressiveSheetsBridge {
         }
     }
 
+    private static final java.util.Set<Dialog> OPEN_SHEETS =
+            java.util.Collections.newSetFromMap(new java.util.WeakHashMap<>());
+
+    /** The Compose sheet window that shows {@code content}, or null. */
+    public static Dialog findSheetOf(View content) {
+        View root = content != null ? content.getRootView() : null;
+        synchronized (OPEN_SHEETS) {
+            for (Dialog d : OPEN_SHEETS) {
+                Window w = d != null ? d.getWindow() : null;
+                if (w != null && root != null && w.peekDecorView() == root) {
+                    return d;
+                }
+            }
+        }
+        return null;
+    }
+
+    /** The player covers the whole screen; a blurred page behind it only shows while it leaves. */
+    public static void clearBackdrop(Dialog dialog) {
+        Window window = dialog != null ? dialog.getWindow() : null;
+        if (window == null) {
+            return;
+        }
+        android.view.WindowManager.LayoutParams lp = window.getAttributes();
+        lp.flags &= ~(android.view.WindowManager.LayoutParams.FLAG_BLUR_BEHIND
+                | android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND);
+        lp.dimAmount = 0f;
+        window.setAttributes(lp);
+    }
+
     public static void onComposeBottomSheetWindowCreated(Dialog dialog) {
         if (dialog == null) {
             return;
+        }
+        synchronized (OPEN_SHEETS) {
+            OPEN_SHEETS.add(dialog);
         }
         try {
             Window window = dialog.getWindow();

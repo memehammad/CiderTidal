@@ -172,6 +172,59 @@ public final class ExpressiveMiniPlayerExpandOverlayView extends View {
         return overlay.startDragInternal(miniPlayer);
     }
 
+    /** Set while the open player is being pulled down; run once it has swung back to fully open. */
+    private Runnable onStayedOpen;
+
+    /** The opening, backwards: starts fully open, under the real player, and follows the finger down. */
+    public static boolean beginClosingDrag() {
+        ExpressiveMiniPlayerView mini = ExpressiveScaffoldBridge.getActiveMiniPlayer();
+        if (!canDriveClosing()) {
+            return false;
+        }
+        ExpressiveMiniPlayerExpandOverlayView overlay = ensureAttachedFromMiniPlayer(mini);
+        if (overlay == null || overlay.state != STATE_IDLE || !overlay.startDragInternal(mini)) {
+            return false;
+        }
+        overlay.openDispatched = true;
+        overlay.updateDragInternal(overlay.getTravelDistancePx());
+        return true;
+    }
+
+    public static boolean canDriveClosing() {
+        ExpressiveMiniPlayerView mini = ExpressiveScaffoldBridge.getActiveMiniPlayer();
+        return mini != null && mini.isAttachedToWindow() && mini.getWidth() > 0 && mini.hasTrack() && mini.isShown();
+    }
+
+    public static void updateClosingDrag(float downPx) {
+        ExpressiveMiniPlayerExpandOverlayView overlay = activeOverlayRef.get();
+        if (overlay != null) {
+            overlay.updateDragInternal(overlay.getTravelDistancePx() - Math.max(0f, downPx));
+        }
+    }
+
+    /** True when the player closes; otherwise it swings back open and then runs {@code stayedOpen}. */
+    public static boolean endClosingDrag(float downPx, float velocityYpxPerSec, boolean cancelled, Runnable stayedOpen) {
+        ExpressiveMiniPlayerExpandOverlayView o = activeOverlayRef.get();
+        if (o == null || o.state != STATE_DRAGGING) {
+            return !cancelled;
+        }
+        float travel = o.getTravelDistancePx();
+        boolean close = !cancelled && (velocityYpxPerSec > 500f * o.density
+                || (downPx > travel * 0.24f && velocityYpxPerSec > -380f * o.density));
+        float vel = -velocityYpxPerSec / travel;
+        if (close) {
+            o.state = STATE_SETTLING_CLOSE;
+            o.expandVel = Math.min(-0.65f, Math.max(-5.5f, vel));
+        } else {
+            o.onStayedOpen = stayedOpen;
+            o.state = STATE_SETTLING_OPEN;
+            o.settleStartUptimeMs = SystemClock.uptimeMillis();
+            o.expandVel = Math.max(0f, Math.min(6f, vel));
+        }
+        o.startAnimationLoop();
+        return close;
+    }
+
     public static void updateInteractiveDrag(float dragUpPx) {
         ExpressiveMiniPlayerExpandOverlayView overlay = activeOverlayRef.get();
         if (overlay != null) {
@@ -491,6 +544,14 @@ public final class ExpressiveMiniPlayerExpandOverlayView extends View {
                 expandVel = 0f;
                 state = STATE_WAITING_HANDOFF;
                 handoffStartUptimeMs = now;
+                if (onStayedOpen != null) {
+                    // The real player is still there: show it, then leave from under it
+                    Runnable shown = onStayedOpen;
+                    onStayedOpen = null;
+                    shown.run();
+                    realPlayerDrawn = true;
+                    realPlayerDrawnUptimeMs = now;
+                }
                 if (!openDispatched) {
                     openDispatched = true;
                     ExpressiveScaffoldBridge.dispatchMiniPlayerOpenFullInstant();
@@ -547,6 +608,11 @@ public final class ExpressiveMiniPlayerExpandOverlayView extends View {
         Choreographer.getInstance().removeFrameCallback(choreoCallback);
         isLoopRunning = false;
         state = STATE_IDLE;
+        Runnable stillWaiting = onStayedOpen;
+        onStayedOpen = null;
+        if (stillWaiting != null) {
+            stillWaiting.run();
+        }
         expandProgress = 0f;
         expandVel = 0f;
         openDispatched = false;

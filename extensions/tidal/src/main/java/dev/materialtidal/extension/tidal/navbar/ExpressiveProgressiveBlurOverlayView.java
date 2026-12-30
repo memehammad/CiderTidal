@@ -296,7 +296,10 @@ public final class ExpressiveProgressiveBlurOverlayView extends View {
                 refreshRendererPalette();
             }
             int w = getWidth();
-            int h = getHeight();
+            // The view keeps its size (no layout pass per frame); only the drawn strip shrinks
+            int cut = Math.max(0, Math.min(getHeight() - Math.round(80f * density),
+                    CiderDockCollapse.freedHeightPx()));
+            int h = getHeight() - cut;
             if (w <= 0 || h <= 0) {
                 return;
             }
@@ -313,7 +316,7 @@ public final class ExpressiveProgressiveBlurOverlayView extends View {
                 if (rc != null) {
                     int dx = (getLeft() + Math.round(getTranslationX()))
                             - (coordinator.getLeft() + Math.round(coordinator.getTranslationX()));
-                    int dy = (getTop() + Math.round(getTranslationY()))
+                    int dy = cut + (getTop() + Math.round(getTranslationY()))
                             - (coordinator.getTop() + Math.round(coordinator.getTranslationY()));
                     int rcSave = rc.save();
                     rc.clipRect(-bleedPx, -bleedPx, w + bleedPx, h + bleedPx);
@@ -329,7 +332,10 @@ public final class ExpressiveProgressiveBlurOverlayView extends View {
                     }
                 }
             }
+            int save = canvas.save();
+            canvas.translate(0f, cut);
             renderer.draw(canvas, w, h, bleedPx);
+            canvas.restoreToCount(save);
         } catch (Throwable ignored) {
         }
     }
