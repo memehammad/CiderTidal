@@ -5310,6 +5310,8 @@ public final class ExpressivePlayerView extends View {
             float t = c.top;
             canvas.save();
             canvas.scale(1f, -1f, 0f, t);
+            // The mirrors above leave their own opacity in the paint
+            ciderSoftPaint.setAlpha(al);
             canvas.drawBitmap(soft, null, c, ciderSoftPaint);
             canvas.restore();
             drawCiderMirror(canvas, ciderLightBitmap, -1, t * 0.3f, t * 0.95f, al);
