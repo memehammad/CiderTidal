@@ -28,10 +28,15 @@ public final class CiderTapColor {
 
     private static final long FRESH_MS = 4000L;
     private static final int PATCH = 24;
+    /** Reaches over most of a card on Home; the middle half is what counts on a small cover. */
+    private static final float REACH_DP = 76f;
 
     private static int tapAccent;
     private static long tapAt;
     private static int serial;
+    /** What the page that is opening started in, for its header, which comes later. */
+    private static int pageAccent;
+    private static long pageAt;
 
     private static final Map<String, Integer> BY_PAGE = new LinkedHashMap<String, Integer>(32, 0.75f, true) {
         @Override
@@ -50,6 +55,7 @@ public final class CiderTapColor {
         }
         final int mine = ++serial;
         tapAccent = 0;
+        pageAccent = 0;
         View decor = window.peekDecorView();
         if (decor == null) {
             return;
@@ -65,17 +71,31 @@ public final class CiderTapColor {
                 return;
             }
             // Compose draws its covers without views: read what is on the screen around the finger
-            int half = Math.round(38f * density);
+            int half = Math.round(REACH_DP * density);
             Rect area = new Rect(Math.round(x) - half, Math.round(y) - half,
                     Math.round(x) + half, Math.round(y) + half);
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O
                     || !area.intersect(0, 0, decor.getWidth(), decor.getHeight())) {
                 return;
             }
-            final Bitmap patch = Bitmap.createBitmap(PATCH, PATCH, Bitmap.Config.ARGB_8888);
-            PixelCopy.request(window, area, patch, result -> {
-                if (result == PixelCopy.SUCCESS && mine == serial && looksLikeCover(patch)) {
-                    keep(patch);
+            final float cx = (x - area.left) / area.width();
+            final float cy = (y - area.top) / area.height();
+            final Bitmap wide = Bitmap.createBitmap(PATCH * 2, PATCH * 2, Bitmap.Config.ARGB_8888);
+            PixelCopy.request(window, area, wide, result -> {
+                if (result != PixelCopy.SUCCESS || mine != serial) {
+                    return;
+                }
+                int left = Math.max(0, Math.min(PATCH, Math.round(cx * PATCH * 2) - PATCH / 2));
+                int top = Math.max(0, Math.min(PATCH, Math.round(cy * PATCH * 2) - PATCH / 2));
+                Bitmap near = Bitmap.createBitmap(wide, left, top, PATCH, PATCH);
+                if (!looksLikeCover(near)) {
+                    return;
+                }
+                Bitmap all = Bitmap.createScaledBitmap(wide, PATCH, PATCH, true);
+                Bitmap best = looksLikeCover(all) ? all : near;
+                // Several colours of the same weight: better none, and the page fades in, than a wrong one
+                if (ExpressiveMediaStyleKit.hasLeadingHue(pixels(best))) {
+                    keep(best);
                 }
             }, new Handler(Looper.getMainLooper()));
         } catch (Throwable ignored) {
@@ -87,10 +107,15 @@ public final class CiderTapColor {
         tapAt = SystemClock.uptimeMillis();
     }
 
-    /** Text on a plain background has one colour nearly everywhere; a picture does not. */
-    private static boolean looksLikeCover(Bitmap b) {
+    private static int[] pixels(Bitmap b) {
         int[] px = new int[PATCH * PATCH];
         b.getPixels(px, 0, PATCH, 0, 0, PATCH, PATCH);
+        return px;
+    }
+
+    /** Text on a plain background has one colour nearly everywhere; a picture does not. */
+    private static boolean looksLikeCover(Bitmap b) {
+        int[] px = pixels(b);
         int[] bins = new int[512];
         int most = 0;
         int colourful = 0;
@@ -136,11 +161,17 @@ public final class CiderTapColor {
         if (!MaterialYouConfig.isCiderLook()) {
             return 0;
         }
-        Integer known = page != null ? BY_PAGE.get(page) : null;
-        if (known != null) {
-            return known;
+        long now = SystemClock.uptimeMillis();
+        if (page == null && pageAccent != 0 && now - pageAt < FRESH_MS) {
+            return pageAccent;
         }
-        return tapAccent != 0 && SystemClock.uptimeMillis() - tapAt < FRESH_MS ? tapAccent : 0;
+        Integer known = page != null ? BY_PAGE.get(page) : null;
+        int start = known != null ? known : tapAccent != 0 && now - tapAt < FRESH_MS ? tapAccent : 0;
+        if (page != null) {
+            pageAccent = start;
+            pageAt = now;
+        }
+        return start;
     }
 
     public static void remember(String page, int accent) {

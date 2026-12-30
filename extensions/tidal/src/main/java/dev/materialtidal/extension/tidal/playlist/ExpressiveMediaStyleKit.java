@@ -268,6 +268,17 @@ public final class ExpressiveMediaStyleKit {
             ART_COLOR_EXECUTOR.execute(() -> {
                 try {
                     ExpressivePalette derived = derivePaletteFromSample(sample);
+                    if (ciderPage && isColourless(sample)) {
+                        // Usually the grey stand-in while the cover loads. A cover that really is grey gets
+                        // a grey page a moment later, never the wallpaper's colour
+                        derived.primaryAccent = 0xFF9A9A9A;
+                        MAIN_HANDLER.postDelayed(() -> {
+                            if (!destroyed && lastDrawable == drawable) {
+                                animateTo(derived);
+                            }
+                        }, 700L);
+                        return;
+                    }
                     if (fullCacheKey != null) {
                         CoverPaletteCache.put(fullCacheKey, paletteToIntArray(derived), true);
                     }
@@ -338,8 +349,11 @@ public final class ExpressiveMediaStyleKit {
             copyPalette(next, target);
 
             animator = ValueAnimator.ofFloat(0f, 1f);
-            animator.setDuration(320L);
-            animator.setInterpolator(new DecelerateInterpolator());
+            // A page changes its whole colour: slow at both ends, so it reads as a fade and not as a correction
+            animator.setDuration(ciderPage ? 650L : 320L);
+            animator.setInterpolator(ciderPage
+                    ? new android.view.animation.PathInterpolator(0.35f, 0f, 0.25f, 1f)
+                    : new DecelerateInterpolator());
             animator.addUpdateListener(anim -> {
                 if (destroyed) {
                     return;
@@ -759,6 +773,43 @@ public final class ExpressiveMediaStyleKit {
             }
             return null;
         }
+    }
+
+    /** Whether one hue clearly leads, so that a part of a cover speaks for all of it. */
+    static boolean hasLeadingHue(int[] pixels) {
+        float[] weight = new float[24];
+        float[] hsl = new float[3];
+        for (int c : pixels) {
+            rgbToHsl(c, hsl);
+            if (hsl[1] > 0.12f && hsl[2] > 0.08f && hsl[2] < 0.92f) {
+                weight[((int) (hsl[0] / 15f)) % 24] += 0.25f
+                        + hsl[1] * (1f - Math.abs(hsl[2] * 2f - 1f) * 0.65f) * 2.4f;
+            }
+        }
+        int best = 0;
+        for (int i = 1; i < 24; i++) {
+            if (weight[i] > weight[best]) best = i;
+        }
+        float other = 0f;
+        for (int i = 0; i < 24; i++) {
+            int away = Math.min((i - best + 24) % 24, (best - i + 24) % 24);
+            if (away > 1) other = Math.max(other, weight[i]);
+        }
+        return weight[best] > 1.2f && weight[best] > other * 1.5f;
+    }
+
+    private static boolean isColourless(Bitmap sample) {
+        float[] hsl = new float[3];
+        int seen = 0;
+        int coloured = 0;
+        for (int y = 0; y < Math.min(24, sample.getHeight()); y++) {
+            for (int x = 0; x < Math.min(24, sample.getWidth()); x++) {
+                rgbToHsl(sample.getPixel(x, y), hsl);
+                seen++;
+                if (hsl[1] > 0.12f && hsl[2] > 0.08f && hsl[2] < 0.92f) coloured++;
+            }
+        }
+        return coloured * 50 < seen;
     }
 
     public static ExpressivePalette derivePaletteFromSample(Bitmap sample) {
