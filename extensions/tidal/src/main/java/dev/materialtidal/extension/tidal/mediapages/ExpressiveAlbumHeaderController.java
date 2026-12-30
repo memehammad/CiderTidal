@@ -660,6 +660,14 @@ final class ExpressiveAlbumHeaderController implements ExpressivePlaylistBridge.
     }
 
     private void syncAllColors() {
+        if (cider()) {
+            // Cider: one flat page colour taken from the artwork, white type on top
+            int flat = ciderFlatTone(activePalette.primaryAccent);
+            activePalette.surfaceBase = flat;
+            activePalette.atmosphericTint = flat;
+            activePalette.onSurface = 0xFFFFFFFF;
+            activePalette.onSurfaceVariant = 0xB3FFFFFF;
+        }
         itemView.setBackgroundColor(activePalette.surfaceBase);
         if (fadeOverlay != null) {
             fadeOverlay.setColors(activePalette.surfaceBase, activePalette.atmosphericTint);
@@ -707,6 +715,23 @@ final class ExpressiveAlbumHeaderController implements ExpressivePlaylistBridge.
         if (cider()) {
             styleCiderButtons();
         }
+    }
+
+    static int ciderFlatTone(int accent) {
+        float[] hsv = new float[3];
+        android.graphics.Color.colorToHSV(accent, hsv);
+        hsv[1] = Math.min(0.62f, hsv[1] * 0.85f);
+        hsv[2] = 0.27f;
+        return android.graphics.Color.HSVToColor(hsv);
+    }
+
+    String getArtistText() {
+        return artistNamesView != null && artistNamesView.getText() != null
+                ? artistNamesView.getText().toString().trim() : "";
+    }
+
+    boolean isCiderStyle() {
+        return cider();
     }
 
     private boolean cider() {

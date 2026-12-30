@@ -418,7 +418,12 @@ final class ExpressiveDynamicPageController {
                     toolbar != null ? toolbar.getHeight() : 0, density);
         }
         refreshToolbarStyling();
-        if (recyclerView != null && MaterialYouConfig.isPlaylistTrackRowPolishEnabled()) {
+        if (recyclerView != null && ciderAlbum()) {
+            for (int i = 0; i < recyclerView.getChildCount(); i++) {
+                View child = recyclerView.getChildAt(i);
+                if (ExpressiveMediaStyleKit.findView(child, idOptions) != null) styleCiderTrackRow(child);
+            }
+        } else if (recyclerView != null && MaterialYouConfig.isPlaylistTrackRowPolishEnabled()) {
             for (int i = 0; i < recyclerView.getChildCount(); i++) {
                 View child = recyclerView.getChildAt(i);
                 View opts = ExpressiveMediaStyleKit.findView(child, idOptions);
@@ -487,7 +492,9 @@ final class ExpressiveDynamicPageController {
         // Apply clean row polish (rounded ripple, subtle metadata tint) only to media track rows;
         // leave title text colors untouched so TIDAL's default active-track highlight remains native.
         ExpressivePalette cur = currentPalette();
-        if (opts != null && MaterialYouConfig.isPlaylistTrackRowPolishEnabled()) {
+        if (opts != null && ciderAlbum()) {
+            styleCiderTrackRow(child);
+        } else if (opts != null && MaterialYouConfig.isPlaylistTrackRowPolishEnabled()) {
             ExpressiveMediaStyleKit.styleCleanTrackRow(
                     child,
                     cur,
@@ -509,6 +516,59 @@ final class ExpressiveDynamicPageController {
                         mask
                 ));
             }
+        }
+    }
+
+    private boolean ciderAlbum() {
+        ExpressiveAlbumHeaderController a = albumHeaderRef != null ? albumHeaderRef.get() : null;
+        return a != null && a.isCiderStyle();
+    }
+
+    /** Cider album rows: no card, number dimmed, title white, artist only when it differs. */
+    private void styleCiderTrackRow(View row) {
+        ExpressiveAlbumHeaderController a = albumHeaderRef != null ? albumHeaderRef.get() : null;
+        String albumArtist = a != null ? a.getArtistText() : "";
+        row.setBackground(null);
+        if (!Boolean.TRUE.equals(STYLED_CHILD_ROWS.get(row))) {
+            STYLED_CHILD_ROWS.put(row, Boolean.TRUE);
+        }
+        GradientDrawable mask = new GradientDrawable();
+        mask.setCornerRadius(ExpressiveMediaStyleKit.dpf(density, 12f));
+        mask.setColor(0xFFFFFFFF);
+        row.setForeground(new RippleDrawable(ColorStateList.valueOf(0x22FFFFFF), null, mask));
+        tintCiderRow(row, albumArtist);
+    }
+
+    private void tintCiderRow(View v, String albumArtist) {
+        if (v instanceof TextView) {
+            TextView tv = (TextView) v;
+            int id = tv.getId();
+            if (id == idTitle) {
+                tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f);
+                int c = tv.getCurrentTextColor();
+                // keep TIDAL's highlight for the playing track, otherwise white
+                if (android.graphics.Color.saturation(c) < 0.25f) tv.setTextColor(0xFFFFFFFF);
+            } else if (id == idArtistName) {
+                String t = tv.getText() != null ? tv.getText().toString().trim() : "";
+                boolean same = !albumArtist.isEmpty() && t.equalsIgnoreCase(albumArtist);
+                tv.setVisibility(same ? View.GONE : View.VISIBLE);
+                tv.setTextColor(0x99FFFFFF);
+                tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f);
+            } else {
+                tv.setTextColor(0x80FFFFFF);
+            }
+            return;
+        }
+        if (v instanceof ImageView && v.getId() == idOptions) {
+            ((ImageView) v).setImageTintList(ColorStateList.valueOf(0xB3FFFFFF));
+            return;
+        }
+        if (v instanceof ViewGroup) {
+            ViewGroup g = (ViewGroup) v;
+            if (g.getBackground() instanceof GradientDrawable || g.getBackground() instanceof ColorDrawable) {
+                g.setBackground(null);
+            }
+            for (int i = 0; i < g.getChildCount(); i++) tintCiderRow(g.getChildAt(i), albumArtist);
         }
     }
 
