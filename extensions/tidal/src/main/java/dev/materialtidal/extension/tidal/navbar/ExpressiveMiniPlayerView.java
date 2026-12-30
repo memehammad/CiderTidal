@@ -821,7 +821,8 @@ public final class ExpressiveMiniPlayerView extends View {
         getLocationInWindow(ciderLocB);
         ciderBubbleRect.offset(ciderLocA[0] - ciderLocB[0], ciderLocA[1] - ciderLocB[1]);
         // Sideways at full height first; only then down into the free spot
-        float drop = CiderDockCollapse.getDrop();
+        float drop = CiderDockCollapse.getDropSwing();
+        fold = Math.min(1f, CiderDockCollapse.getFoldSwing());
         float left = cardRect.left;
         float right = cardRect.right;
         if (ExpressiveNavbarView.isPillBar()) {
@@ -1155,7 +1156,7 @@ public final class ExpressiveMiniPlayerView extends View {
         if (MaterialYouConfig.isCiderPlayerEnabled()) {
             float fold = CiderDockCollapse.get();
             float shown = foldedCardAlpha(fold);
-            if (fold > 0.001f) {
+            if (fold > 0.001f || CiderDockCollapse.getFoldSwing() < -0.0005f) {
                 applyCiderCollapse(fold);
             }
             if (shown > 0.01f) {

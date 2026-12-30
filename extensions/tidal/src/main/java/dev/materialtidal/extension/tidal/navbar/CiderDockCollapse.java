@@ -21,9 +21,15 @@ import dev.materialtidal.extension.tidal.theme.MaterialYouConfig;
 public final class CiderDockCollapse {
 
     private static final float TRIGGER_DP = 28f;
-    /** Critically damped springs, fitted to Cider: sideways in about 220 ms, down in about 150 ms. */
-    private static final float FOLD_RATE = 20f;
-    private static final float DROP_RATE = 26f;
+    /**
+     * Springs fitted to Cider's video, all with stiffness 400 (20 squared). The cover lands with a
+     * bounce of about 7 percent, the opening card runs just past its width, the lift does not swing.
+     */
+    private static final float SPRING_RATE = 20f;
+    private static final float FOLD_DAMPING = 0.85f;
+    private static final float LAND_DAMPING = 0.65f;
+    private static final float LIFT_DAMPING = 0.9f;
+    private static final float[] SPRING = new float[2];
     private static final float FOLD_READY = 0.93f;
     private static final float DROP_LIFTED = 0.07f;
 
@@ -119,21 +125,16 @@ public final class CiderDockCollapse {
         float foldGoal = down || drop > DROP_LIFTED ? 1f : 0f;
         float dropGoal = down && fraction > FOLD_READY ? 1f : 0f;
         // Turned round half way: nothing moves sideways while the cover is still in the dock row
-        if (!down && drop > DROP_LIFTED && fraction < 1f) {
+        if (!down && drop > DROP_LIFTED && fraction < FOLD_READY) {
             foldGoal = fraction;
         }
 
-        float y = fraction - foldGoal;
-        float c = velocity + FOLD_RATE * y;
-        float e = (float) Math.exp(-FOLD_RATE * dt);
-        fraction = foldGoal + (y + c * dt) * e;
-        velocity = (velocity - c * FOLD_RATE * dt) * e;
-
-        y = drop - dropGoal;
-        c = dropVelocity + DROP_RATE * y;
-        e = (float) Math.exp(-DROP_RATE * dt);
-        drop = dropGoal + (y + c * dt) * e;
-        dropVelocity = (dropVelocity - c * DROP_RATE * dt) * e;
+        spring(SPRING, fraction, velocity, foldGoal, FOLD_DAMPING, dt);
+        fraction = SPRING[0];
+        velocity = SPRING[1];
+        spring(SPRING, drop, dropVelocity, dropGoal, down ? LAND_DAMPING : LIFT_DAMPING, dt);
+        drop = SPRING[0];
+        dropVelocity = SPRING[1];
 
         if (Math.abs(fraction - target) < 0.0015f && Math.abs(drop - target) < 0.0015f
                 && Math.abs(velocity) < 0.03f && Math.abs(dropVelocity) < 0.03f) {
@@ -145,10 +146,34 @@ public final class CiderDockCollapse {
         }
     }
 
-    /** Test captures: 0..0.5 is the way sideways, 0.5..1 the way down. */
+    /** Exact solution of a damped spring after {@code dt}, so uneven frames do not change its path. */
+    private static void spring(float[] out, float x, float v, float goal, float damping, float dt) {
+        float y = x - goal;
+        float decay = damping * SPRING_RATE;
+        float swing = SPRING_RATE * (float) Math.sqrt(1f - damping * damping);
+        float b = (v + decay * y) / swing;
+        float e = (float) Math.exp(-decay * dt);
+        float cos = (float) Math.cos(swing * dt);
+        float sin = (float) Math.sin(swing * dt);
+        float now = e * (y * cos + b * sin);
+        out[0] = goal + now;
+        out[1] = -decay * now + e * swing * (b * cos - y * sin);
+    }
+
+    /** Like {@link #getDrop()}, with the bounce past the dock row. */
+    static float getDropSwing() {
+        return drop;
+    }
+
+    /** Like {@link #get()}, with the swing past the full width. */
+    static float getFoldSwing() {
+        return fraction;
+    }
+
+    /** Test captures: 0..0.5 is the way sideways, 0.5..1 the way down, above 1 the bounce. */
     static void freeze(float timeline) {
         fraction = Math.max(0f, Math.min(1f, timeline * 2f));
-        drop = Math.max(0f, Math.min(1f, timeline * 2f - 1f));
+        drop = Math.max(0f, timeline * 2f - 1f);
         notifyViews();
     }
 
