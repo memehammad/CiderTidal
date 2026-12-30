@@ -5077,8 +5077,9 @@ public final class ExpressivePlayerView extends View {
             ciderSoftSource = src;
             try {
                 Bitmap small = Bitmap.createScaledBitmap(src, 48, 48, true);
-                ciderSoftBitmap = Bitmap.createScaledBitmap(small, 16, 16, true);
-                ciderSoftBitmap = Bitmap.createScaledBitmap(ciderSoftBitmap, 96, 96, true);
+                Bitmap tiny = Bitmap.createScaledBitmap(small, 20, 20, true);
+                Bitmap mid = Bitmap.createScaledBitmap(tiny, 60, 60, true);
+                ciderSoftBitmap = Bitmap.createScaledBitmap(mid, 180, 180, true);
             } catch (Throwable t) {
                 ciderSoftBitmap = null;
             }
