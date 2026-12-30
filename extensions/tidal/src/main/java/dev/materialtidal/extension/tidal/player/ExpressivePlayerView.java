@@ -4175,6 +4175,7 @@ public final class ExpressivePlayerView extends View {
     }
 
     private void drawPlayer(Canvas canvas) {
+        readyCiderInfo();
         int w = getWidth();
         int h = getHeight();
         if (w <= 0 || h <= 0) {
@@ -4358,6 +4359,7 @@ public final class ExpressivePlayerView extends View {
             float startCardScale,
             ExpressiveMiniPlayerView miniPlayer
     ) {
+        readyCiderInfo();
         if (w <= 0 || h <= 0) {
             return;
         }
@@ -5171,6 +5173,13 @@ public final class ExpressivePlayerView extends View {
         shownExplicit = isExplicit;
         shownProgressTime = progressTime;
         shownDurationTime = durationTime;
+    }
+
+    /** The copy that opens out of the mini player never steps, and a first frame may come before the first step. */
+    private void readyCiderInfo() {
+        if (isPreviewInstance || !infoReady) {
+            stepCiderInfo(0f);
+        }
     }
 
     /** True while something still moves. */
