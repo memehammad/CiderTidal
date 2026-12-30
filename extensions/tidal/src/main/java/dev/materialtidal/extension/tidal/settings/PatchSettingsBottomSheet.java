@@ -520,6 +520,7 @@ public final class PatchSettingsBottomSheet {
                     if (restart) {
                         restartTidalApp(activity, dialog);
                     } else {
+                        pendingReloadLevel = RELOAD_NONE;
                         reloadActivityUi(activity, dialog);
                     }
                 });
@@ -1236,7 +1237,7 @@ public final class PatchSettingsBottomSheet {
                     MaterialYouConfig::getCiderColors,
                     v -> PatchSettingsPrefs.setInt(PatchSettingsPrefs.OPT_CIDER_COLORS, v),
                     RELOAD_ACTIVITY,
-                    false
+                    true
             ));
             ciderGroup.add(createToggleRow(
                     PatchSettingsIcons.ICON_PALETTE,
@@ -4475,6 +4476,11 @@ public final class PatchSettingsBottomSheet {
         dialog.setOnDismissListener(d -> {
             if (activeDialogRef.get() == dialog) {
                 activeDialogRef = new WeakReference<>(null);
+            }
+            // Leaving the settings applies them, also without the reload button
+            if (ctrl.pendingReloadLevel == RELOAD_ACTIVITY) {
+                ctrl.pendingReloadLevel = RELOAD_NONE;
+                reloadActivityUi(activity, dialog);
             }
         });
         dialog.show();

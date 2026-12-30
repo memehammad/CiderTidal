@@ -943,6 +943,13 @@ public final class MaterialYouColorEngine {
                 }
                 int minBaseLuma = (monetStyle == MaterialYouConfig.MONET_STYLE_SUBTLE) ? 14 : 16;
                 int maxBaseLuma = (monetStyle == MaterialYouConfig.MONET_STYLE_SUBTLE) ? 20 : 22;
+                if (MaterialYouConfig.isCiderMaterial()) {
+                    // Chosen on purpose against Cider's black: it has to be seen
+                    rawBase = blendRgb(rawBase, a1_800, 0.38f);
+                    a1Mix += 0.22f;
+                    minBaseLuma = 26;
+                    maxBaseLuma = 34;
+                }
                 int computedBase = capToMaxLuma(
                         liftToMinLuma(rawBase, minBaseLuma, blendRgb(n1_800, a2_800, 0.45f)),
                         maxBaseLuma,
@@ -1491,6 +1498,7 @@ public final class MaterialYouColorEngine {
     }
 
     public static int getHomeTopBarContent() {
+        if (MaterialYouConfig.isCiderMaterial()) return snapshot().primaryAccent;
         return snapshot().homeTopBarContent;
     }
 
@@ -1499,6 +1507,7 @@ public final class MaterialYouColorEngine {
         if (snap.isLightMode) {
             return sanitizeLightOutput(blendRgb(snap.surfaceContainerHigh, snap.primaryContainer, 0.24f), true);
         }
+        if (MaterialYouConfig.isCiderMaterial()) return snap.primaryContainer;
         if (MaterialYouConfig.isAmoledPureBlack()) {
             return snap.surfaceContainerHigh;
         }
@@ -1520,6 +1529,7 @@ public final class MaterialYouColorEngine {
 
     public static int getHomeViewAllPillText() {
         PaletteSnapshot snap = snapshot();
+        if (MaterialYouConfig.isCiderMaterial()) return snap.primaryAccent;
         if (MaterialYouConfig.isCiderLook()) return withAlpha(snap.onSurface, 0x99);
         if (MaterialYouConfig.isHomeExpressivePreset()) {
             return snap.onSecondaryContainer;

@@ -280,15 +280,23 @@ public final class ExpressiveNavbarView extends View {
         return Math.min(getWidth() - 2f * PILL_MARGIN_DP * density, 520f * density);
     }
 
+    /** The dock's icons are white, so a light theme keeps its dark dock. */
+    private static boolean isMaterialDock() {
+        return MaterialYouConfig.isCiderMaterial() && !MaterialYouColorEngine.isLightMode();
+    }
+
     /** Cider's selected tab: grey with a hint of the wallpaper's colour. */
     private static int ciderSelectedTab() {
+        if (isMaterialDock()) return MaterialYouColorEngine.getPrimaryContainer();
         return MaterialYouColorEngine.blendRgb(0xFF3D3D3D, MaterialYouColorEngine.getPrimaryAccent(), 0.16f);
     }
 
     private static int ciderDockColor() {
         ExpressiveMiniPlayerView mini = ExpressiveScaffoldBridge.getActiveMiniPlayer();
         if (!MaterialYouConfig.isCiderDockAdaptive() || mini == null || !mini.hasTrack()) {
-            return 0xF51E1E1E;
+            return isMaterialDock()
+                    ? MaterialYouColorEngine.withAlpha(MaterialYouColorEngine.getSurfaceContainerHigh(), 0xF5)
+                    : 0xF51E1E1E;
         }
         return MaterialYouColorEngine.withAlpha(
                 MaterialYouColorEngine.blendRgb(mini.getCiderTint(), 0xFF141414, 0.62f), 0xF5);

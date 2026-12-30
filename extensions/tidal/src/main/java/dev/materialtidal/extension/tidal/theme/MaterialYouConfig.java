@@ -392,6 +392,11 @@ public final class MaterialYouConfig {
         return isCiderLook() && getCiderColors() == CIDER_COLORS_BLACK;
     }
 
+    /** Cider's layout in the wallpaper's colours. */
+    public static boolean isCiderMaterial() {
+        return isCiderLook() && getCiderColors() == CIDER_COLORS_MATERIAL_YOU;
+    }
+
     public static boolean isCiderPagesEnabled() {
         return PatchSettingsPrefs.getBoolean(PatchSettingsPrefs.OPT_CIDER_PAGES, true);
     }
