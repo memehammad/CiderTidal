@@ -272,6 +272,10 @@ public final class ExpressiveProgressiveBlurOverlayView extends View {
 
         int bleedTopPx = Math.round(34f * density);
         int targetH = Math.min(rootH, scaffoldH + bleedTopPx);
+        if (MaterialYouConfig.isCiderLook() && root.getWidth() > rootH) {
+            // Landscape is short: blur only behind the dock itself, not up into the covers
+            targetH = Math.min(targetH, Math.round(104f * density));
+        }
         ViewGroup.LayoutParams lp = getLayoutParams();
         if (lp != null && lp.height != targetH) {
             lp.height = targetH;

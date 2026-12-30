@@ -747,7 +747,7 @@ final class ExpressiveAlbumHeaderController implements ExpressivePlaylistBridge.
     private int ciderCoverSizePx() {
         android.util.DisplayMetrics m = context.getResources().getDisplayMetrics();
         if (ciderSideBySide()) {
-            return Math.min(dp(300f), Math.max(dp(140f), m.heightPixels - ciderCoverTopPx() - dp(96f)));
+            return Math.min(dp(300f), Math.max(dp(140f), m.heightPixels - ciderCoverTopPx() - dp(112f)));
         }
         return Math.min(dp(340f), Math.round(Math.min(m.widthPixels, m.heightPixels * 0.62f) * 0.69f));
     }

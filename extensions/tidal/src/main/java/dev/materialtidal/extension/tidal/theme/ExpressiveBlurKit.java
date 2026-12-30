@@ -694,6 +694,30 @@ public final class ExpressiveBlurKit {
             }
         }
 
+        private final Paint headerVeil = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private int headerVeilColor;
+        private int headerVeilHeight = -1;
+
+        /**
+         * Cider look: page colour behind the status bar and the buttons, dissolving downwards, so
+         * rows and the white Play button never show as smudges next to the back arrow.
+         */
+        private void drawCiderHeaderVeil(Canvas canvas, int w, int h) {
+            if (!MaterialYouConfig.isCiderLook()) {
+                return;
+            }
+            int c = tintBaseColor & 0x00FFFFFF;
+            if (headerVeilHeight != h || headerVeilColor != c || headerVeil.getShader() == null) {
+                headerVeilHeight = h;
+                headerVeilColor = c;
+                headerVeil.setShader(new LinearGradient(0f, 0f, 0f, h,
+                        new int[]{c | 0xFC000000, c | 0xF8000000, c | 0xDC000000, c | 0x78000000, c | 0x20000000, c},
+                        new float[]{0f, 0.52f, 0.68f, 0.84f, 0.94f, 1f}, Shader.TileMode.CLAMP));
+            }
+            headerVeil.setAlpha(Math.round(255f * collapseFraction));
+            canvas.drawRect(0f, 0f, w, h, headerVeil);
+        }
+
         @Override
         protected void onDraw(Canvas canvas) {
             try {
@@ -780,6 +804,7 @@ public final class ExpressiveBlurKit {
                 int sc = canvas.saveLayerAlpha(0f, 0f, w, h, layerAlpha);
                 try {
                     renderer.draw(canvas, w, h, bleedPx);
+                drawCiderHeaderVeil(canvas, w, h);
                 } finally {
                     canvas.restoreToCount(sc);
                 }

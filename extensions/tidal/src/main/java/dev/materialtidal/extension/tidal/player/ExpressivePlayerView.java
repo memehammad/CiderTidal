@@ -4696,6 +4696,8 @@ public final class ExpressivePlayerView extends View {
     private boolean ciderBleedActive;
     private float ciderReflectionSharpness = 1f;
     private boolean ciderLandscape;
+    /** Landscape: distance between the cover and the controls; the mirrored strip ends inside it. */
+    private float ciderSideRoom;
     private boolean ciderBarPull;
     private boolean ciderBarPullFired;
     private float ciderBarDownY;
@@ -4833,8 +4835,11 @@ public final class ExpressivePlayerView extends View {
             float top = statusBarInsetPx + 24f * d;
             coverRect.set(left + 28f * d, top, left + 28f * d + size, top + size);
         }
-        float colL = Math.max(coverRect.right + 20f * d, w * 0.46f);
         float colR = w - rightInsetPx - 28f * d;
+        // Room for the mirrored strip between cover and text; narrow screens keep 344dp of controls
+        float room = Math.max(20f * d, Math.min(56f * d, colR - 344f * d - coverRect.right));
+        float colL = Math.max(coverRect.right + room, w * 0.46f);
+        ciderSideRoom = colL - coverRect.right;
         float colW = colR - colL;
         float box = 44f * d;
 
@@ -4910,7 +4915,7 @@ public final class ExpressivePlayerView extends View {
         lyricsMetaRect.set(colL, metaBot - 18f * d, colR, metaBot);
         lyricsSeekRect.set(colL - 6f * d, lyricsMetaRect.top - 30f * d, colR + 6f * d, lyricsMetaRect.top - 2f * d);
         // Lyrics are inset 24dp by the renderer; pull them out to line up with the title
-        lyricsViewportRect.set(colL - 24f * d, top + btn + 4f * d, colR + 24f * d,
+        lyricsViewportRect.set(colL - 24f * d, top + btn + 16f * d, colR + 24f * d,
                 Math.max(top + btn + 90f * d, lyricsSeekRect.top - 2f * d));
         lyricsSyncPillRect.offset(colR - lyricsSyncPillRect.right,
                 lyricsViewportRect.bottom - 8f * d - lyricsSyncPillRect.bottom);
@@ -5297,8 +5302,10 @@ public final class ExpressivePlayerView extends View {
         canvas.save();
         canvas.translate(coverDragX, 0f);
         drawCiderUnderCover(canvas, al);
-        drawCiderMirror(canvas, ciderLightBitmap, 2, 30f * d, 100f * d, al);
-        drawCiderMirror(canvas, ciderSharpBitmap, 2, 6f * d, 56f * d, sharp);
+        // Gone before the title and the buttons start, so nothing recognisable sits under them
+        float room = Math.max(16f * d, Math.min(64f * d, ciderSideRoom - 6f * d));
+        drawCiderMirror(canvas, ciderLightBitmap, 2, room * 0.3f, room, al);
+        drawCiderMirror(canvas, ciderSharpBitmap, 2, room * 0.06f, room * 0.62f, sharp);
         if (c.top > 0.5f) {
             float t = c.top;
             canvas.save();
