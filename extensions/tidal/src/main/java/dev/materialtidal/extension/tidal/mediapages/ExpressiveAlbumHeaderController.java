@@ -587,6 +587,10 @@ final class ExpressiveAlbumHeaderController implements ExpressivePlaylistBridge.
         }
         if (cider()) {
             cleanCiderArtistLine();
+            if (titleView != null && !TextUtils.isEmpty(titleView.getText())) {
+                paletteCtrl.primeCiderPage("album|" + titleView.getText() + "|"
+                        + (artistNamesView != null ? artistNamesView.getText() : ""));
+            }
         }
         if (artworkBackground != null) {
             artworkBackground.setVisibility(View.GONE);

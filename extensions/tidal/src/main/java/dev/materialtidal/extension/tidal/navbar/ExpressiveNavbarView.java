@@ -228,7 +228,7 @@ public final class ExpressiveNavbarView extends View {
 
     /** The dock makes room early, so the falling mini player never meets it. */
     private float dockFold() {
-        return Math.min(1f, collapse * 1.6f);
+        return Math.min(1f, collapse * (2f - collapse) * 1.12f);
     }
 
     void onCollapseChanged() {
@@ -296,7 +296,7 @@ public final class ExpressiveNavbarView extends View {
     private void drawPillBar(Canvas canvas, float top, float capH) {
         float d = density;
         float c = collapse;
-        float e = Math.min(1f, c * 1.2f);
+        float e = Math.min(1f, c * (2f - c) * 1.12f);
         float dia = CIDER_DOCK_H_DP * d;
         float barH = Math.min(capH, PILL_BAR_H_DP * d);
         float h = barH + (dia - barH) * c;
@@ -434,7 +434,7 @@ public final class ExpressiveNavbarView extends View {
         getBubbleRect(bubbleRect);
         ExpressiveMiniPlayerView mini = ExpressiveScaffoldBridge.getActiveMiniPlayer();
         mini.drawFoldedOver(canvas, this, bubbleRect);
-        float show = Math.max(0f, Math.min(1f, (collapse - 0.8f) / 0.12f));
+        float show = Math.max(0f, Math.min(1f, (CiderDockCollapse.getDrop() - 0.5f) / 0.3f));
         if (show <= 0f) {
             return;
         }
@@ -1073,7 +1073,7 @@ public final class ExpressiveNavbarView extends View {
         }
 
         float labelReveal = Math.max(0f, Math.min(1f, (f - 0.22f) / 0.78f))
-                * Math.max(0f, 1f - collapse * 2f);
+                * Math.max(0f, 1f - collapse * 2.4f);
         float groupWidth = iconRadius * 2f + labelReveal * (gapBetweenIconAndText + textW);
         float groupLeft = slotCenter - groupWidth * 0.5f;
         float iconCenterX = groupLeft + iconRadius;

@@ -146,10 +146,49 @@ public final class ExpressiveMediaStyleKit {
         /** Cider pages: one flat colour from the cover with white type and controls. */
         public void useCiderPage() {
             ciderPage = true;
-            ExpressivePalette neutral = buildMonetPalette();
-            neutral.primaryAccent = 0xFF808080;
-            copyPalette(toCiderPage(neutral), active);
+            copyPalette(ciderWaitingPalette(), active);
             copyPalette(active, target);
+        }
+
+        private String pageKey;
+
+        /** Names the page. One that was open before starts in its own colour instead of finding it again. */
+        public void primeCiderPage(String key) {
+            if (!ciderPage || key == null || key.trim().isEmpty() || key.equals(pageKey)) {
+                return;
+            }
+            pageKey = key;
+            Integer known;
+            synchronized (CIDER_PAGE_ACCENTS) {
+                known = CIDER_PAGE_ACCENTS.get(key);
+                if (known == null && firstApplied && lastCiderAccent != 0) {
+                    // The cover was faster than the title
+                    CIDER_PAGE_ACCENTS.put(key, lastCiderAccent);
+                }
+            }
+            if (known == null || firstApplied) {
+                return;
+            }
+            ExpressivePalette p = buildMonetPalette();
+            p.primaryAccent = known;
+            snapTo(toCiderPage(p));
+        }
+
+        private int lastCiderAccent;
+
+        private void snapTo(ExpressivePalette next) {
+            firstApplied = true;
+            copyPalette(next, active);
+            copyPalette(next, target);
+            if (onUpdated != null) {
+                try {
+                    onUpdated.run();
+                } catch (Throwable ignored) {
+                }
+            }
+            if (onFirstApplied != null) {
+                onFirstApplied.run();
+            }
         }
 
         /** Optional stable media/cover identifier for O(1) palette cache lookups. */
@@ -234,7 +273,23 @@ public final class ExpressiveMediaStyleKit {
                 return;
             }
             if (ciderPage) {
+                lastCiderAccent = next.primaryAccent;
+                if (pageKey != null) {
+                    synchronized (CIDER_PAGE_ACCENTS) {
+                        CIDER_PAGE_ACCENTS.put(pageKey, lastCiderAccent);
+                    }
+                }
                 next = toCiderPage(next);
+                if (firstApplied && next.surfaceBase == target.surfaceBase) {
+                    return;
+                }
+                if (!firstApplied) {
+                    // The page waited in its plain colour: the cover's colour fades in, once
+                    firstApplied = true;
+                    if (onFirstApplied != null) {
+                        onFirstApplied.run();
+                    }
+                }
             }
             if (animator != null) {
                 animator.cancel();
@@ -420,6 +475,32 @@ public final class ExpressiveMediaStyleKit {
     }
 
     // ---- Dynamic Palette Derivation & Interpolation ----
+
+    /** Accents of the pages opened so far, newest last. */
+    private static final java.util.LinkedHashMap<String, Integer> CIDER_PAGE_ACCENTS =
+            new java.util.LinkedHashMap<String, Integer>(64, 0.75f, true) {
+                @Override
+                protected boolean removeEldestEntry(java.util.Map.Entry<String, Integer> eldest) {
+                    return size() > 200;
+                }
+            };
+
+    /** Until the cover is there: the colour the page already has, so nothing jumps, with white type. */
+    public static ExpressivePalette ciderWaitingPalette() {
+        ExpressivePalette p = buildMonetPalette();
+        int base = MaterialYouColorEngine.isLightMode() ? 0xFF141414 : p.surfaceBase | 0xFF000000;
+        p.primaryAccent = 0xFF808080;
+        p = toCiderPage(p);
+        p.surfaceBase = base;
+        p.atmosphericTint = base;
+        p.surfaceContainer = MaterialYouColorEngine.blendRgb(base, 0xFFFFFFFF, 0.08f);
+        p.surfaceContainerHigh = MaterialYouColorEngine.blendRgb(base, 0xFFFFFFFF, 0.17f);
+        p.shuffleBg = p.surfaceContainerHigh;
+        p.secondaryTileBg = p.surfaceContainer;
+        p.secondaryActiveBg = MaterialYouColorEngine.blendRgb(base, 0xFFFFFFFF, 0.30f);
+        p.onSurfaceVariant = MaterialYouColorEngine.blendRgb(base, 0xFFFFFFFF, 0.70f);
+        return p;
+    }
 
     private static ExpressivePalette toCiderPage(ExpressivePalette from) {
         ExpressivePalette p = new ExpressivePalette();

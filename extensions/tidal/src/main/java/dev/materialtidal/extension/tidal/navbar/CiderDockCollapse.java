@@ -1,7 +1,6 @@
 package dev.materialtidal.extension.tidal.navbar;
 
 import android.animation.ValueAnimator;
-import android.os.SystemClock;
 import android.view.Choreographer;
 import android.view.MotionEvent;
 import android.view.View;
@@ -22,14 +21,19 @@ import dev.materialtidal.extension.tidal.theme.MaterialYouConfig;
 public final class CiderDockCollapse {
 
     private static final float TRIGGER_DP = 28f;
-    private static final float STIFFNESS = 420f;
-    private static final float DAMPING_RATIO = 0.82f;
+    /** Critically damped springs, fitted to Cider: sideways in about 220 ms, down in about 150 ms. */
+    private static final float FOLD_RATE = 20f;
+    private static final float DROP_RATE = 26f;
+    private static final float FOLD_READY = 0.93f;
+    private static final float DROP_LIFTED = 0.07f;
 
     private static float fraction;
     private static float velocity;
+    private static float drop;
+    private static float dropVelocity;
     private static float target;
     private static boolean running;
-    private static long lastFrameMs;
+    private static long lastFrameNanos;
 
     private static WeakReference<ExpressiveNavbarView> navRef = new WeakReference<>(null);
     private static WeakReference<ExpressiveMiniPlayerView> miniRef = new WeakReference<>(null);
@@ -60,7 +64,12 @@ public final class CiderDockCollapse {
         return MaterialYouConfig.isCiderPlayerEnabled() && MaterialYouConfig.isCiderScrollCollapseEnabled();
     }
 
-    /** 0 = full dock and mini player, 1 = icons only plus the cover bubble. */
+    /** How far the card is down in the dock row, 0..1. */
+    static float getDrop() {
+        return Math.max(0f, Math.min(1f, drop));
+    }
+
+    /** How far everything is folded sideways: 0 = full dock and mini player, 1 = icons and round cover. */
     static float get() {
         return Math.max(0f, Math.min(1f, fraction));
     }
@@ -71,43 +80,76 @@ public final class CiderDockCollapse {
 
     public static void setCollapsed(boolean collapsed) {
         float next = collapsed && isEnabled() ? 1f : 0f;
-        if (next == target && !running && fraction == next) {
+        if (next == target && !running && fraction == next && drop == next) {
             return;
         }
         target = next;
         if (!ValueAnimator.areAnimatorsEnabled()) {
             fraction = target;
+            drop = target;
             velocity = 0f;
+            dropVelocity = 0f;
             notifyViews();
             return;
         }
         if (!running) {
             running = true;
-            lastFrameMs = SystemClock.uptimeMillis();
+            lastFrameNanos = 0L;
             Choreographer.getInstance().postFrameCallback(FRAME);
         }
     }
 
     private static void onFrame(long nanos) {
-        long now = SystemClock.uptimeMillis();
-        float dt = Math.min(0.032f, Math.max(0.004f, (now - lastFrameMs) / 1000f));
-        lastFrameMs = now;
-        // Two half steps keep the spring stable on slow frames
-        for (int i = 0; i < 2; i++) {
-            float h = dt * 0.5f;
-            float damping = 2f * DAMPING_RATIO * (float) Math.sqrt(STIFFNESS);
-            velocity += (-STIFFNESS * (fraction - target) - damping * velocity) * h;
-            fraction += velocity * h;
-        }
-        if (Math.abs(fraction - target) < 0.002f && Math.abs(velocity) < 0.02f) {
-            fraction = target;
-            velocity = 0f;
-            running = false;
-        }
+        // The display's own frame time: the time of the callback jitters and makes even steps uneven
+        float dt = lastFrameNanos == 0L ? 1f / 120f : (nanos - lastFrameNanos) / 1e9f;
+        lastFrameNanos = nanos;
+        step(Math.min(0.05f, Math.max(0.001f, dt)));
         notifyViews();
         if (running) {
             Choreographer.getInstance().postFrameCallback(FRAME);
         }
+    }
+
+    /**
+     * Cider's order, measured in its video: folding goes sideways at full height first, then the
+     * cover drops into the dock; unfolding lifts the cover first, then opens it sideways.
+     */
+    private static void step(float dt) {
+        boolean down = target > 0.5f;
+        float foldGoal = down || drop > DROP_LIFTED ? 1f : 0f;
+        float dropGoal = down && fraction > FOLD_READY ? 1f : 0f;
+        // Turned round half way: nothing moves sideways while the cover is still in the dock row
+        if (!down && drop > DROP_LIFTED && fraction < 1f) {
+            foldGoal = fraction;
+        }
+
+        float y = fraction - foldGoal;
+        float c = velocity + FOLD_RATE * y;
+        float e = (float) Math.exp(-FOLD_RATE * dt);
+        fraction = foldGoal + (y + c * dt) * e;
+        velocity = (velocity - c * FOLD_RATE * dt) * e;
+
+        y = drop - dropGoal;
+        c = dropVelocity + DROP_RATE * y;
+        e = (float) Math.exp(-DROP_RATE * dt);
+        drop = dropGoal + (y + c * dt) * e;
+        dropVelocity = (dropVelocity - c * DROP_RATE * dt) * e;
+
+        if (Math.abs(fraction - target) < 0.0015f && Math.abs(drop - target) < 0.0015f
+                && Math.abs(velocity) < 0.03f && Math.abs(dropVelocity) < 0.03f) {
+            fraction = target;
+            drop = target;
+            velocity = 0f;
+            dropVelocity = 0f;
+            running = false;
+        }
+    }
+
+    /** Test captures: 0..0.5 is the way sideways, 0.5..1 the way down. */
+    static void freeze(float timeline) {
+        fraction = Math.max(0f, Math.min(1f, timeline * 2f));
+        drop = Math.max(0f, Math.min(1f, timeline * 2f - 1f));
+        notifyViews();
     }
 
     private static void notifyViews() {

@@ -811,7 +811,7 @@ public final class ExpressiveMiniPlayerView extends View {
     private final int[] ciderLocB = new int[2];
 
     /** Folds the card towards the cover bubble that the dock shows while collapsed. */
-    private void applyCiderCollapse(float c) {
+    private void applyCiderCollapse(float fold) {
         ExpressiveNavbarView nav = ExpressiveScaffoldBridge.getActiveNavbar();
         if (nav == null || nav.getWidth() <= 0) {
             return;
@@ -820,16 +820,29 @@ public final class ExpressiveMiniPlayerView extends View {
         nav.getLocationInWindow(ciderLocA);
         getLocationInWindow(ciderLocB);
         ciderBubbleRect.offset(ciderLocA[0] - ciderLocB[0], ciderLocA[1] - ciderLocB[1]);
-        // Width folds towards the button side first, then the card drops into the free spot
-        boolean pill = ExpressiveNavbarView.isPillBar();
-        float wx = Math.min(1f, c * (pill ? 1.35f : 1.7f));
-        wx = wx * (2f - wx);
-        float wy = pill ? c * c : (float) Math.pow(Math.max(0f, (c - 0.3f) / 0.7f), 1.4f);
+        // Sideways at full height first; only then down into the free spot
+        float drop = CiderDockCollapse.getDrop();
+        float left = cardRect.left;
+        float right = cardRect.right;
+        if (ExpressiveNavbarView.isPillBar()) {
+            left += (ciderBubbleRect.left - left) * fold;
+            right += (ciderBubbleRect.right - right) * fold;
+        } else {
+            // One edge stays where it is until the card is as wide as it is high
+            float travel = (right - left - cardRect.height()) * fold;
+            if (ciderBubbleRect.centerX() > cardRect.centerX()) {
+                left += travel;
+            } else {
+                right -= travel;
+            }
+            left += (ciderBubbleRect.left - left) * drop;
+            right += (ciderBubbleRect.right - right) * drop;
+        }
         cardRect.set(
-                cardRect.left + (ciderBubbleRect.left - cardRect.left) * wx,
-                cardRect.top + (ciderBubbleRect.top - cardRect.top) * wy,
-                cardRect.right + (ciderBubbleRect.right - cardRect.right) * wx,
-                cardRect.bottom + (ciderBubbleRect.bottom - cardRect.bottom) * wy);
+                left,
+                cardRect.top + (ciderBubbleRect.top - cardRect.top) * drop,
+                right,
+                cardRect.bottom + (ciderBubbleRect.bottom - cardRect.bottom) * drop);
     }
 
     /** Draws the travelling card over the dock row, in {@code host}'s coordinates. */
@@ -868,7 +881,17 @@ public final class ExpressiveMiniPlayerView extends View {
     /** Floating toolbar: the last stretch turns the round card into the scalloped cover in place. */
     private static float foldedCardAlpha(float fold) {
         return ExpressiveNavbarView.isPillBar()
-                ? 1f : 1f - Math.max(0f, Math.min(1f, (fold - 0.88f) / 0.12f));
+                ? 1f : 1f - Math.max(0f, Math.min(1f, (CiderDockCollapse.getDrop() - 0.8f) / 0.15f));
+    }
+
+    /** Title and buttons: gone before the card is half folded; the pill bar shows a simpler set once down. */
+    private static float foldedDetailAlpha(float fold) {
+        if (ExpressiveNavbarView.isPillBar()) {
+            float out = 1f - (fold - 0.55f) / 0.3f;
+            float in = (CiderDockCollapse.getDrop() - 0.15f) / 0.5f;
+            return Math.max(0f, Math.min(1f, Math.max(out, in)));
+        }
+        return 1f - Math.max(0f, Math.min(1f, (fold - 0.3f) / 0.2f));
     }
 
     /** Pill bar: a tap on the card while it sits in the dock row. False = open the player. */
@@ -1009,7 +1032,7 @@ public final class ExpressiveMiniPlayerView extends View {
         boolean pill = ExpressiveNavbarView.isPillBar();
         float fold = CiderDockCollapse.get();
         // Folded into the round cover there is no text to show
-        float detail = pill ? alpha : alpha * (1f - Math.max(0f, Math.min(1f, fold / 0.45f)));
+        float detail = alpha * foldedDetailAlpha(fold);
         if (detail <= 0.01f) {
             return;
         }
@@ -1027,7 +1050,7 @@ public final class ExpressiveMiniPlayerView extends View {
         float pad = (cardH - artSize) * 0.5f;
         artRect.set(left + pad, top + pad, left + pad + artSize, top + pad + artSize);
         int tint = resolveCurrentAccentStrength() > 0.01f ? resolveCurrentAccentRgb() : 0xFF8A7A6E;
-        drawCiderMiniDetails(canvas, cardH, tint, detail, pill ? fold : 0f);
+        drawCiderMiniDetails(canvas, cardH, tint, detail, pill && fold > 0.9f ? 1f : 0f);
         cardRect.set(ciderKept[0]);
         artRect.set(ciderKept[1]);
         playBtnRect.set(ciderKept[2]);
@@ -1412,20 +1435,17 @@ public final class ExpressiveMiniPlayerView extends View {
         float artTop = cardRect.top + (cardH - artSize) * 0.5f;
         artRect.set(artLeft, artTop, artLeft + artSize, artTop + artSize);
         float ar = 10f * d;
-        if (fold > 0.35f && !ExpressiveNavbarView.isPillBar()) {
-            // The cover grows until it fills the round card
-            float k = Math.min(1f, (fold - 0.35f) / 0.5f);
+        if (fold > 0.001f) {
+            // The cover turns round at once and, outside the pill bar, grows until it fills the card
+            float k = Math.min(1f, fold / 0.4f);
             k = k * k * (3f - 2f * k);
-            float ring = 2.5f * d;
-            artRect.left += (cardRect.left + ring - artRect.left) * k;
-            artRect.top += (cardRect.top + ring - artRect.top) * k;
-            artRect.right += (cardRect.right - ring - artRect.right) * k;
-            artRect.bottom += (cardRect.bottom - ring - artRect.bottom) * k;
-            // Never stretched: stay square, centred on the card
-            float side = Math.min(artRect.width(), artRect.height());
-            float ax = artRect.left + (artRect.width() - side) * 0.5f * k;
-            float ay = artRect.centerY() - side * 0.5f;
-            artRect.set(ax, ay, ax + side, ay + side);
+            float side = artSize;
+            if (!ExpressiveNavbarView.isPillBar()) {
+                side += (cardRect.height() - 5f * d - artSize) * k;
+            }
+            float inset = (cardRect.height() - side) * 0.5f;
+            artRect.set(cardRect.left + inset, cardRect.top + inset,
+                    cardRect.left + inset + side, cardRect.top + inset + side);
             ar += (side * 0.5f - ar) * k;
         }
         artClipPath.reset();
@@ -1447,8 +1467,8 @@ public final class ExpressiveMiniPlayerView extends View {
         // Folding into the bubble: controls and text go first, only the cover travels
         // (in the pill bar the whole card travels and only gets simpler)
         boolean pill = ExpressiveNavbarView.isPillBar();
-        float detail = pill ? 1f : 1f - Math.max(0f, Math.min(1f, fold / 0.45f));
-        float plain = pill ? fold : 0f;
+        float detail = foldedDetailAlpha(fold);
+        float plain = pill && fold > 0.9f ? 1f : 0f;
         if (detail <= 0.01f) {
             return;
         }
