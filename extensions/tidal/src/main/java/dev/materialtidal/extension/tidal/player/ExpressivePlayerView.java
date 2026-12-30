@@ -3785,9 +3785,10 @@ public final class ExpressivePlayerView extends View {
         float lTransH = 58f * density;
         float lTransBot = botY;
         float lTransTop = lTransBot - lTransH;
-        float lPlayW = 86f * density;
-        float lSideW = 72f * density;
-        float lTransGap = 12f * density;
+        boolean ciderRow = isCiderMode();
+        float lPlayW = (ciderRow ? 150f : 86f) * density;
+        float lSideW = (ciderRow ? 70f : 72f) * density;
+        float lTransGap = (ciderRow ? 5f : 12f) * density;
         lyricsPlayRect.set(cx - lPlayW * 0.5f, lTransTop, cx + lPlayW * 0.5f, lTransBot);
         lyricsPrevRect.set(lyricsPlayRect.left - lTransGap - lSideW, lTransTop, lyricsPlayRect.left - lTransGap, lTransBot);
         lyricsNextRect.set(lyricsPlayRect.right + lTransGap, lTransTop, lyricsPlayRect.right + lTransGap + lSideW, lTransBot);
@@ -4411,7 +4412,9 @@ public final class ExpressivePlayerView extends View {
             if (bgZoom > 1.001f) {
                 canvas.scale(bgZoom, bgZoom, w * 0.5f, h * 0.5f);
             }
+            ciderReflectionSharpness = smoothstep(0.86f, 1f, p);
             drawBlurredBackground(canvas, w, h, bgAlpha);
+            ciderReflectionSharpness = 1f;
             canvas.restore();
         }
 
@@ -4691,6 +4694,7 @@ public final class ExpressivePlayerView extends View {
     private final RectF ciderBarTextRect = new RectF();
     private float ciderPaintDensity = -1f;
     private boolean ciderBleedActive;
+    private float ciderReflectionSharpness = 1f;
     private boolean ciderLandscape;
     private boolean ciderBarPull;
     private boolean ciderBarPullFired;
@@ -4820,7 +4824,8 @@ public final class ExpressivePlayerView extends View {
         int backdrop = MaterialYouConfig.getCiderBackdrop();
         if (backdrop == MaterialYouConfig.CIDER_BACKDROP_BLEED) {
             ciderBleedActive = true;
-            coverRect.set(0f, 0f, h, h);
+            float artTop = MaterialYouConfig.isCiderArtUnderStatusBar() ? 0f : statusBarInsetPx;
+            coverRect.set(0f, artTop, h - artTop, h);
         } else {
             ciderBleedActive = false;
             float size = h - statusBarInsetPx - navBarInsetPx - 48f * d;
@@ -4873,10 +4878,49 @@ public final class ExpressivePlayerView extends View {
         repeatRect.setEmpty();
         bottomCapsuleRect.setEmpty();
         ciderBarTextRect.setEmpty();
-        collapseRect.set(colL, statusBarInsetPx, colL + 88f * d, statusBarInsetPx + 34f * d);
+        float colCx = (colL + colR) * 0.5f;
+        collapseRect.set(colCx - 44f * d, statusBarInsetPx, colCx + 44f * d, statusBarInsetPx + 34f * d);
 
         computePortraitLyricsTargets(w, h, 20f * d, statusBarInsetPx + 10f * d,
                 h - navBarInsetPx - 14f * d, cx);
+        layoutCiderLandscapeLyrics(colL, colR, h);
+    }
+
+    /** Landscape lyrics: the cover stays where it is, the lyrics take over the controls column. */
+    private void layoutCiderLandscapeLyrics(float colL, float colR, int h) {
+        float d = density;
+        float top = statusBarInsetPx + 6f * d;
+        float bot = h - navBarInsetPx - 14f * d;
+        lyricsMiniCoverRect.set(coverRect);
+        float btn = 42f * d;
+        lyricsCloseRect.set(colR - btn, top, colR, top + btn);
+        lyricsFullscreenToggleRect.set(lyricsCloseRect.left - 6f * d - btn, top, lyricsCloseRect.left - 6f * d, top + btn);
+        lyricsHeaderTitleRect.set(colL, top, lyricsFullscreenToggleRect.left - 12f * d, top + btn);
+
+        float transH = 50f * d;
+        float sideW = 66f * d;
+        float gap = 5f * d;
+        float rowW = Math.min(colR - colL, 300f * d);
+        float rowL = (colL + colR - rowW) * 0.5f;
+        lyricsPrevRect.set(rowL, bot - transH, rowL + sideW, bot);
+        lyricsNextRect.set(rowL + rowW - sideW, bot - transH, rowL + rowW, bot);
+        lyricsPlayRect.set(lyricsPrevRect.right + gap, bot - transH, lyricsNextRect.left - gap, bot);
+        float metaBot = lyricsPlayRect.top - 8f * d;
+        lyricsMetaRect.set(colL, metaBot - 18f * d, colR, metaBot);
+        lyricsSeekRect.set(colL - 6f * d, lyricsMetaRect.top - 30f * d, colR + 6f * d, lyricsMetaRect.top - 2f * d);
+        // Lyrics are inset 24dp by the renderer; pull them out to line up with the title
+        lyricsViewportRect.set(colL - 24f * d, top + btn + 4f * d, colR + 24f * d,
+                Math.max(top + btn + 90f * d, lyricsSeekRect.top - 2f * d));
+        lyricsSyncPillRect.offset(colR - lyricsSyncPillRect.right,
+                lyricsViewportRect.bottom - 8f * d - lyricsSyncPillRect.bottom);
+
+        float lr = easeInOutCubic(lyricsReveal);
+        lerpRect(coverRect, lyricsMiniCoverRect, lr, activeCoverRect);
+        lerpRect(seekBarTouchRect, lyricsSeekRect, lr, activeSeekBarRect);
+        lerpRect(npMetaRect, lyricsMetaRect, lr, activeMetaRect);
+        lerpRect(prevBtnRect, lyricsPrevRect, lr, activePrevRect);
+        lerpRect(playBtnRect, lyricsPlayRect, lr, activePlayRect);
+        lerpRect(nextBtnRect, lyricsNextRect, lr, activeNextRect);
     }
 
     private void computeCiderPortraitLayout(int w, int h) {
@@ -4994,62 +5038,18 @@ public final class ExpressivePlayerView extends View {
             float fullBlur;
             Bitmap soft = ciderSoftArt();
             if (ciderBleedActive && soft != null) {
-                // A lightly blurred copy of the cover sits under the fading artwork and is mirrored
-                // past its edge, so the art seems to melt into the rest of the screen like Cider's.
-                float np = 1f - lr;
+                // Like Cider: the cover stays clear, is mirrored past its edge, and the reflection
+                // gets blurrier with distance until only colour is left.
+                float np = 1f - (ciderLandscape ? 0f : lr);
                 if (np > 0.004f) {
                     int al = Math.round(255f * a * np);
-                    Bitmap strong = ciderStrongArt();
-                    ciderSoftPaint.setAlpha(al);
-                    canvas.drawBitmap(soft, null, coverRect, ciderSoftPaint);
-                    if (!ciderLandscape && coverRect.top > 0.5f && strong != null) {
-                        // Strip above the artwork: heavily blurred colour only, mirrored upward
-                        canvas.save();
-                        canvas.scale(1f, -1f, 0f, coverRect.top);
-                        bgDrawRect.set(coverRect.left - 24f * density, coverRect.top,
-                                coverRect.right + 24f * density, coverRect.top + coverRect.height());
-                        ciderSoftPaint.setAlpha(al);
-                        canvas.drawBitmap(strong, null, bgDrawRect, ciderSoftPaint);
-                        canvas.restore();
-                        // Same melt as below: soft reflection fading out upward
-                        float my = coverRect.top;
-                        ciderBgRect2.set(coverRect.left, my - coverRect.height(), coverRect.right, my);
-                        drawCiderFadedMirror(canvas, soft, ciderBgRect2, my, true,
-                                my - Math.min(my, 110f * density), my, 0, 255, al);
-                    }
-                    if (!ciderLandscape && strong != null) {
-                        // Below the artwork: soft reflection that dissolves into the heavy blur
-                        float mirrorY = coverRect.bottom;
-                        float spanH = Math.max(h - mirrorY, coverRect.height()) + 2f * density;
-                        bgDrawRect.set(coverRect.left, mirrorY - spanH, coverRect.right, mirrorY);
-                        canvas.save();
-                        canvas.scale(1f, -1f, 0f, mirrorY);
-                        ciderSoftPaint.setAlpha(al);
-                        canvas.drawBitmap(strong, null, bgDrawRect, ciderSoftPaint);
-                        canvas.restore();
-                        ciderBgRect2.set(coverRect.left, mirrorY, coverRect.right, mirrorY + spanH);
-                        drawCiderFadedMirror(canvas, soft, ciderBgRect2, mirrorY, true,
-                                mirrorY, mirrorY + 150f * density, 255, 0, al);
-                        soft = null;
-                    }
-                    if (soft != null) {
-                    canvas.save();
                     if (ciderLandscape) {
-                        float mirrorX = coverRect.right;
-                        canvas.scale(-1f, 1f, mirrorX, 0f);
-                        float spanW = Math.max(w - mirrorX, coverRect.width());
-                        bgDrawRect.set(mirrorX - spanW, coverRect.top, mirrorX, coverRect.bottom);
+                        drawCiderLandscapeReflection(canvas, w, h, soft, al);
                     } else {
-                        float mirrorY = coverRect.bottom;
-                        canvas.scale(1f, -1f, 0f, mirrorY);
-                        float spanH = Math.max(h - mirrorY, coverRect.height()) + 2f * density;
-                        bgDrawRect.set(coverRect.left, mirrorY - spanH, coverRect.right, mirrorY);
-                    }
-                    canvas.drawBitmap(soft, null, bgDrawRect, ciderSoftPaint);
-                    canvas.restore();
+                        drawCiderPortraitReflection(canvas, w, h, al);
                     }
                 }
-                fullBlur = lr;
+                fullBlur = ciderLandscape ? 0f : lr;
             } else if (backdrop == MaterialYouConfig.CIDER_BACKDROP_TINT) {
                 fullBlur = lr;
             } else {
@@ -5061,11 +5061,153 @@ public final class ExpressivePlayerView extends View {
             }
         }
         // Darkening wash keeps white type readable on any artwork
-        int washA = ciderBleedActive ? 0x6A : 0x8C;
-        washA = Math.round((washA + 0x20 * lyricsReveal) * a);
-        fillPaint.setColor(MaterialYouColorEngine.withAlpha(dark, Math.min(255, washA)));
-        canvas.drawRect(0f, 0f, w, h, fillPaint);
+        if (ciderBleedActive) {
+            float edge = ciderLandscape ? 1f : 1f - lr;
+            if (edge > 0.004f) {
+                drawCiderEdgeWash(canvas, w, h, dark, a * edge);
+            }
+            if (!ciderLandscape && lr > 0.004f) {
+                fillPaint.setColor(MaterialYouColorEngine.withAlpha(dark, Math.round(0x8A * lr * a)));
+                canvas.drawRect(0f, 0f, w, h, fillPaint);
+            }
+        } else {
+            int washA = Math.round((0x8C + 0x20 * lyricsReveal) * a);
+            fillPaint.setColor(MaterialYouColorEngine.withAlpha(dark, Math.min(255, washA)));
+            canvas.drawRect(0f, 0f, w, h, fillPaint);
+        }
         blurBitmapPaint.setAlpha(255);
+    }
+
+    private void drawCiderPortraitReflection(Canvas canvas, int w, int h, int al) {
+        float d = density;
+        RectF c = coverRect;
+        Bitmap strong = ciderStrongArt();
+        float dragX = coverDragX * (1f - easeInOutCubic(lyricsReveal));
+        ciderSoftPaint.setAlpha(al);
+        if (strong != null) {
+            // Colour fields: stretched to the bottom of the screen, and up to the top
+            float spanH = Math.max(h - c.bottom, c.height()) + 2f * d;
+            canvas.save();
+            canvas.scale(1f, -1f, 0f, c.bottom);
+            bgDrawRect.set(c.left, c.bottom - spanH, c.right, c.bottom);
+            canvas.drawBitmap(strong, null, bgDrawRect, ciderSoftPaint);
+            canvas.restore();
+            if (c.top > 0.5f) {
+                canvas.save();
+                canvas.scale(1f, -1f, 0f, c.top);
+                bgDrawRect.set(c.left, c.top, c.right, c.bottom);
+                canvas.drawBitmap(strong, null, bgDrawRect, ciderSoftPaint);
+                canvas.restore();
+            }
+            // Behind the cover, seen while it is swiped sideways
+            canvas.drawBitmap(strong, null, c, ciderSoftPaint);
+        }
+        canvas.save();
+        canvas.translate(dragX, 0f);
+        drawCiderMirror(canvas, ciderSoftArt(), 1, 90f * d, 220f * d, al);
+        // While the sheet opens the cover is still on its way, so the sharp part waits for it
+        int near = Math.round(al * ciderReflectionSharpness);
+        drawCiderMirror(canvas, ciderLightBitmap, 1, 44f * d, 124f * d, near);
+        drawCiderMirror(canvas, currentCoverBitmap, 1, 8f * d, 72f * d, near);
+        if (c.top > 0.5f) {
+            // Shorter strip, same order
+            float t = c.top;
+            drawCiderMirror(canvas, ciderSoftArt(), -1, t * 0.55f, t * 1.3f, al);
+            drawCiderMirror(canvas, ciderLightBitmap, -1, t * 0.3f, t * 0.95f, near);
+            drawCiderMirror(canvas, currentCoverBitmap, -1, t * 0.05f, t * 0.55f, near);
+        }
+        canvas.restore();
+    }
+
+    private void drawCiderLandscapeReflection(Canvas canvas, int w, int h, Bitmap soft, int al) {
+        RectF c = coverRect;
+        ciderSoftPaint.setAlpha(al);
+        canvas.drawBitmap(soft, null, c, ciderSoftPaint);
+        canvas.save();
+        canvas.scale(-1f, 1f, c.right, 0f);
+        float spanW = Math.max(w - c.right, c.width());
+        bgDrawRect.set(c.right - spanW, 0f, c.right, h);
+        canvas.drawBitmap(soft, null, bgDrawRect, ciderSoftPaint);
+        canvas.restore();
+        if (c.top > 0.5f) {
+            float t = c.top;
+            canvas.save();
+            canvas.scale(1f, -1f, 0f, t);
+            canvas.drawBitmap(soft, null, c, ciderSoftPaint);
+            canvas.restore();
+            drawCiderMirror(canvas, ciderLightBitmap, -1, t * 0.3f, t * 0.95f, al);
+            drawCiderMirror(canvas, currentCoverBitmap, -1, t * 0.05f, t * 0.55f, al);
+        }
+    }
+
+    /**
+     * The cover reflected at its bottom (dir 1) or top (dir -1) edge: solid up to {@code solid},
+     * gone at {@code end}, both measured from the edge.
+     */
+    private void drawCiderMirror(Canvas canvas, Bitmap bmp, int dir, float solid, float end, int alpha) {
+        if (bmp == null || bmp.isRecycled() || end <= 1f || alpha <= 1) {
+            return;
+        }
+        RectF c = coverRect;
+        float edge = dir > 0 ? c.bottom : c.top;
+        float far = edge + dir * end;
+        float t = Math.min(edge, far), b = Math.max(edge, far);
+        // Half a pixel under the cover, so no gap can show at the edge
+        if (dir > 0) t -= 1f; else b += 1f;
+        int layer = canvas.saveLayer(c.left, t, c.right, b, null);
+        canvas.save();
+        canvas.scale(1f, -1f, 0f, edge);
+        ciderSoftPaint.setAlpha(alpha);
+        canvas.drawBitmap(bmp, null, c, ciderSoftPaint);
+        canvas.restore();
+        ciderFadePaint.setXfermode(CIDER_DST_OUT);
+        ciderFadePaint.setAlpha(255);
+        ciderFadePaint.setShader(ciderEaseGradient(edge + dir * solid, far));
+        canvas.drawRect(c.left - 1f, t - 2f, c.right + 1f, b + 2f, ciderFadePaint);
+        if (ciderLandscape) {
+            ciderFadePaint.setShader(ciderSideGradient(c));
+            canvas.drawRect(c.left - 1f, t - 2f, c.right + 1f, b + 2f, ciderFadePaint);
+        }
+        ciderFadePaint.setShader(null);
+        ciderFadePaint.setXfermode(null);
+        canvas.restoreToCount(layer);
+    }
+
+    /** Darkens away from the cover only, so there is no step where cover and reflection meet. */
+    private void drawCiderEdgeWash(Canvas canvas, int w, int h, int dark, float a) {
+        RectF c = coverRect;
+        Paint p = ciderFadePaint;
+        p.setXfermode(null);
+        p.setAlpha(Math.round(255f * Math.max(0f, Math.min(1f, a))));
+        int none = dark & 0x00FFFFFF;
+        if (ciderLandscape) {
+            float x0 = c.left + c.width() * 0.6f;
+            float span = Math.max(1f, w - x0);
+            p.setShader(new LinearGradient(x0, 0f, w, 0f,
+                    new int[]{none, none | 0x6A000000, none | 0x7A000000},
+                    new float[]{0f, Math.min(0.9f, (c.right - x0) / span), 1f}, Shader.TileMode.CLAMP));
+        } else {
+            float span = Math.max(1f, h - c.bottom);
+            float d = density;
+            p.setShader(new LinearGradient(0f, c.bottom, 0f, h,
+                    new int[]{none, none | 0x30000000, none | 0x80000000, none | 0x9A000000},
+                    new float[]{0f, Math.min(0.3f, 70f * d / span), Math.min(0.6f, 190f * d / span), 1f},
+                    Shader.TileMode.CLAMP));
+        }
+        canvas.drawRect(0f, 0f, w, h, p);
+        if (c.top > 0.5f) {
+            p.setShader(new LinearGradient(0f, 0f, 0f, c.top, none | 0x66000000, none, Shader.TileMode.CLAMP));
+            canvas.drawRect(0f, 0f, w, h, p);
+        }
+        p.setShader(null);
+        p.setAlpha(255);
+    }
+
+    /** Clear over the left 60% of the art, opaque at its right edge. */
+    private static LinearGradient ciderSideGradient(RectF art) {
+        return new LinearGradient(art.left, 0f, art.right, 0f,
+                new int[]{0x00000000, 0x00000000, 0x80000000, 0xFF000000},
+                new float[]{0f, 0.6f, 0.8f, 1f}, Shader.TileMode.CLAMP);
     }
 
     private void drawCiderHeader(Canvas canvas) {
@@ -5085,13 +5227,14 @@ public final class ExpressivePlayerView extends View {
     }
 
     private void drawCiderCover(Canvas canvas) {
-        float lr = easeInOutCubic(lyricsReveal);
+        // In landscape the cover stays beside the lyrics
+        float lr = ciderLandscape ? 0f : easeInOutCubic(lyricsReveal);
         boolean bleed = ciderBleedActive;
         float npRadius = bleed ? 0f : 10f * density;
         float radius = npRadius * (1f - lr) + 12f * density * lr;
         float press = Math.max(buttonPress[HIT_COVER], buttonPress[HIT_LYRICS_MINI_COVER]);
         float baseScale = bleed ? 1f : (coverScale * (1f - lr) + lr);
-        float totalScale = baseScale * (1f - (bleed ? 0.012f : 0.028f) * press);
+        float totalScale = baseScale * (1f - (bleed ? 0f : 0.028f) * press);
         float dragX = coverDragX * (1f - lr);
         float coverCx = activeCoverRect.centerX();
         float coverCy = activeCoverRect.centerY();
@@ -5130,7 +5273,7 @@ public final class ExpressivePlayerView extends View {
         }
         bitmapPaint.setAlpha(255);
 
-        // Bleed: fade the bottom of the artwork into the mirrored blur
+        // Landscape bleed: the right edge melts into the backdrop
         float fade = bleed ? (1f - lr) : 0f;
         if (fade > 0.01f) {
             applyCiderArtFade(canvas, activeCoverRect, fade);
@@ -5140,33 +5283,18 @@ public final class ExpressivePlayerView extends View {
         drawCiderHandle(canvas, 1f - smoothstep(0f, 0.55f, lyricsReveal));
     }
 
-    /** Erases the lower third of the artwork in the current layer so it melts into the backdrop. */
+    /** Landscape only: the right edge melts into the backdrop. In portrait the reflection does it. */
     private void applyCiderArtFade(Canvas canvas, RectF art, float amount) {
-        if (ciderLandscape) {
-            float fL = art.left + art.width() * 0.6f;
-            ciderFadePaint.setShader(new LinearGradient(fL, 0f, art.right, 0f,
-                    new int[]{0x00000000, 0x80000000, 0xFF000000}, new float[]{0f, 0.5f, 1f},
-                    Shader.TileMode.CLAMP));
-            ciderFadePaint.setXfermode(CIDER_DST_OUT);
-            ciderFadePaint.setAlpha(Math.round(255f * Math.max(0f, Math.min(1f, amount))));
-            canvas.drawRect(fL, art.top - 1f, art.right + 2f, art.bottom + 1f, ciderFadePaint);
-            ciderFadePaint.setXfermode(null);
-            ciderFadePaint.setShader(null);
+        if (!ciderLandscape) {
             return;
         }
+        ciderFadePaint.setShader(ciderSideGradient(art));
         ciderFadePaint.setXfermode(CIDER_DST_OUT);
         ciderFadePaint.setAlpha(Math.round(255f * Math.max(0f, Math.min(1f, amount))));
-        float fTop = art.top + art.height() * 0.58f;
-        ciderFadePaint.setShader(ciderEaseGradient(fTop, art.bottom));
-        canvas.drawRect(art.left - 1f, fTop, art.right + 1f, art.bottom + 2f, ciderFadePaint);
-        if (coverRect.top > 0.5f) {
-            // Artwork that starts below the status bar melts upwards the same way
-            float fIn = art.top + art.height() * 0.26f;
-            ciderFadePaint.setShader(ciderEaseGradient(fIn, art.top));
-            canvas.drawRect(art.left - 1f, art.top - 2f, art.right + 1f, fIn, ciderFadePaint);
-        }
+        canvas.drawRect(art.left - 1f, art.top - 1f, art.right + 2f, art.bottom + 1f, ciderFadePaint);
         ciderFadePaint.setXfermode(null);
         ciderFadePaint.setShader(null);
+        ciderFadePaint.setAlpha(255);
     }
 
     /** Vertical clear-to-opaque gradient with an eased curve, so neither end shows as a line. */
@@ -5213,6 +5341,7 @@ public final class ExpressivePlayerView extends View {
     private Bitmap ciderFallbackBlurSource;
 
     private Bitmap ciderStrongBitmap;
+    private Bitmap ciderLightBitmap;
 
     /** Cover with a smooth medium blur (3-pass box ~ gaussian), shapes still readable. */
     private Bitmap ciderSoftArt() {
@@ -5222,6 +5351,7 @@ public final class ExpressivePlayerView extends View {
             ciderSoftSource = src;
             ciderSoftBitmap = ciderGaussian(src, 96, 4);
             ciderStrongBitmap = ciderGaussian(src, 64, 9);
+            ciderLightBitmap = ciderGaussian(src, 240, 3);
         }
         return ciderSoftBitmap;
     }
@@ -5248,31 +5378,6 @@ public final class ExpressivePlayerView extends View {
         } catch (Throwable t) {
             return null;
         }
-    }
-
-    private final Paint ciderMaskPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final RectF ciderBgRect2 = new RectF();
-    private final RectF ciderBgRect3 = new RectF();
-
-    /** Draws bmp into dst, mirrored about mirror line, fading in with a vertical gradient (alphaTop -> alphaBot). */
-    private void drawCiderFadedMirror(Canvas canvas, Bitmap bmp, RectF dst, float mirrorY, boolean flip,
-                                      float gradTop, float gradBot, int aTop, int aBot, int alpha) {
-        float dl = dst.left, dt = dst.top, dr = dst.right, db = dst.bottom;
-        int sc = canvas.saveLayer(dl, dt, dr, db, null);
-        canvas.save();
-        if (flip) canvas.scale(1f, -1f, 0f, mirrorY);
-        if (flip) ciderBgRect3.set(dl, 2f * mirrorY - db, dr, 2f * mirrorY - dt);
-        else ciderBgRect3.set(dl, dt, dr, db);
-        ciderSoftPaint.setAlpha(alpha);
-        canvas.drawBitmap(bmp, null, ciderBgRect3, ciderSoftPaint);
-        canvas.restore();
-        ciderMaskPaint.setXfermode(new android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.DST_IN));
-        ciderMaskPaint.setShader(new android.graphics.LinearGradient(0f, gradTop, 0f, gradBot,
-                (aTop << 24) | 0xFFFFFF, (aBot << 24) | 0xFFFFFF, android.graphics.Shader.TileMode.CLAMP));
-        canvas.drawRect(dl, dt, dr, db, ciderMaskPaint);
-        ciderMaskPaint.setShader(null);
-        ciderMaskPaint.setXfermode(null);
-        canvas.restoreToCount(sc);
     }
 
     /** Blurred artwork for the reflection; builds one from the cover when no blur is cached yet. */
@@ -5494,7 +5599,7 @@ public final class ExpressivePlayerView extends View {
 
         RectF p = activePrevRect;
         float outer = p.height() * 0.5f;
-        float inner = 12f * density * (1f - lr) + outer * lr;
+        float inner = 12f * density;
         canvas.save();
         canvas.scale(sp, sp, p.centerX(), p.centerY());
         drawAsymmetricRoundRect(canvas, p, outer, inner, inner, outer, CIDER_SIDE_BG);
@@ -5503,8 +5608,8 @@ public final class ExpressivePlayerView extends View {
 
         RectF pl = activePlayRect;
         // Rounded rectangle while playing, full pill when paused
-        float pillMix = Math.max(lr, 1f - ciderPlayingMorph());
-        float pr = 21f * density * (1f - pillMix) + pl.height() * 0.5f * pillMix;
+        float pillMix = 1f - ciderPlayingMorph();
+        float pr = (21f - 5f * lr) * density * (1f - pillMix) + pl.height() * 0.5f * pillMix;
         canvas.save();
         canvas.scale(spl, spl, pl.centerX(), pl.centerY());
         fillPaint.setStyle(Paint.Style.FILL);
@@ -5525,7 +5630,7 @@ public final class ExpressivePlayerView extends View {
 
         RectF n = activeNextRect;
         float nOuter = n.height() * 0.5f;
-        float nInner = 12f * density * (1f - lr) + nOuter * lr;
+        float nInner = 12f * density;
         canvas.save();
         canvas.scale(sn, sn, n.centerX(), n.centerY());
         drawAsymmetricRoundRect(canvas, n, nInner, nOuter, nOuter, nInner,
@@ -6108,7 +6213,17 @@ public final class ExpressivePlayerView extends View {
                 || Math.abs(lastLyricsMaskHeight - lyricsViewportRect.height()) > 0.5f) {
             lastLyricsMaskTop = lyricsViewportRect.top;
             lastLyricsMaskHeight = lyricsViewportRect.height();
-            lyricsEdgeMaskShader = new LinearGradient(
+            float vh = Math.max(1f, lyricsViewportRect.height());
+            float fade = Math.min(0.30f, 64f * density / vh);
+            lyricsEdgeMaskShader = isCiderMode() ? new LinearGradient(
+                    0f, lyricsViewportRect.top,
+                    0f, lyricsViewportRect.bottom,
+                    new int[]{0x00000000, 0x28000000, 0x80000000, 0xD8000000, 0xFF000000,
+                            0xFF000000, 0xD8000000, 0x80000000, 0x28000000, 0x00000000},
+                    new float[]{0f, fade * 0.25f, fade * 0.5f, fade * 0.75f, fade,
+                            1f - fade, 1f - fade * 0.75f, 1f - fade * 0.5f, 1f - fade * 0.25f, 1f},
+                    Shader.TileMode.CLAMP
+            ) : new LinearGradient(
                     0f, lyricsViewportRect.top,
                     0f, lyricsViewportRect.bottom,
                     new int[]{0x00000000, 0x52000000, 0xFF000000, 0xFF000000, 0x52000000, 0x00000000},

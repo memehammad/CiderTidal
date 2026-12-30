@@ -131,6 +131,9 @@ public final class PatchSettingsBottomSheet {
             PatchSettingsPrefs.OPT_CIDER_ALBUM_ACTIONS,
             PatchSettingsPrefs.OPT_CIDER_ART_UNDER_STATUS,
             PatchSettingsPrefs.OPT_CIDER_SCROLL_COLLAPSE,
+            PatchSettingsPrefs.OPT_CIDER_DOCK_STYLE,
+            PatchSettingsPrefs.OPT_CIDER_DOCK_SIDE,
+            PatchSettingsPrefs.OPT_CIDER_DOCK_ADAPTIVE,
             PatchSettingsPrefs.OPT_PLAYER_COLOR_STYLE,
             PatchSettingsPrefs.OPT_PLAYER_COVER_SWIPE,
             PatchSettingsPrefs.OPT_PLAYER_SQUIGGLY_SEEKBAR,
@@ -1210,6 +1213,51 @@ public final class PatchSettingsBottomSheet {
                     null,
                     MaterialYouConfig::isCiderAlbumActionsEnabled,
                     v -> PatchSettingsPrefs.setBoolean(PatchSettingsPrefs.OPT_CIDER_ALBUM_ACTIONS, v),
+                    RELOAD_NONE,
+                    false,
+                    null
+            ));
+            ciderGroup.add(createChoiceRow(
+                    PatchSettingsIcons.ICON_PALETTE,
+                    de ? "Navigationsleiste" : "Navigation bar",
+                    null,
+                    new Choice[]{
+                            new Choice(MaterialYouConfig.CIDER_DOCK_FLOATING, de ? "Schwebend" : "Floating toolbar"),
+                            new Choice(MaterialYouConfig.CIDER_DOCK_PILL_BAR, de ? "Pillenleiste" : "Pill bar"),
+                    },
+                    MaterialYouConfig::getCiderDockStyle,
+                    v -> {
+                        PatchSettingsPrefs.setInt(PatchSettingsPrefs.OPT_CIDER_DOCK_STYLE, v);
+                        dev.materialtidal.extension.tidal.navbar.ExpressiveScaffoldBridge.refreshActiveViews();
+                    },
+                    RELOAD_NONE,
+                    false
+            ));
+            ciderGroup.add(createChoiceRow(
+                    PatchSettingsIcons.ICON_PALETTE,
+                    de ? "Seite der Taste" : "Button side",
+                    null,
+                    new Choice[]{
+                            new Choice(MaterialYouConfig.CIDER_SIDE_LEFT, de ? "Links" : "Left"),
+                            new Choice(MaterialYouConfig.CIDER_SIDE_RIGHT, de ? "Rechts" : "Right"),
+                    },
+                    MaterialYouConfig::getCiderDockSide,
+                    v -> {
+                        PatchSettingsPrefs.setInt(PatchSettingsPrefs.OPT_CIDER_DOCK_SIDE, v);
+                        dev.materialtidal.extension.tidal.navbar.ExpressiveScaffoldBridge.refreshActiveViews();
+                    },
+                    RELOAD_NONE,
+                    false
+            ));
+            ciderGroup.add(createToggleRow(
+                    PatchSettingsIcons.ICON_PALETTE,
+                    de ? "Leiste in Coverfarbe" : "Adaptive bar colours",
+                    de ? "Leiste mit der Farbe des aktuellen Covers tönen" : "Tint the bar with the current cover",
+                    MaterialYouConfig::isCiderDockAdaptive,
+                    v -> {
+                        PatchSettingsPrefs.setBoolean(PatchSettingsPrefs.OPT_CIDER_DOCK_ADAPTIVE, v);
+                        dev.materialtidal.extension.tidal.navbar.ExpressiveScaffoldBridge.refreshActiveViews();
+                    },
                     RELOAD_NONE,
                     false,
                     null

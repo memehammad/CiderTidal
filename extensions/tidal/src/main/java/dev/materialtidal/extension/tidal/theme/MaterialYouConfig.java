@@ -406,6 +406,26 @@ public final class MaterialYouConfig {
         return PatchSettingsPrefs.getBoolean(PatchSettingsPrefs.OPT_CIDER_ART_UNDER_STATUS, false);
     }
 
+    public static final int CIDER_DOCK_FLOATING = 0;
+    public static final int CIDER_DOCK_PILL_BAR = 1;
+    public static final int CIDER_SIDE_RIGHT = 0;
+    public static final int CIDER_SIDE_LEFT = 1;
+
+    /** Floating toolbar (search inside the dock) or pill bar (search as its own round button). */
+    public static int getCiderDockStyle() {
+        return PatchSettingsPrefs.getInt(PatchSettingsPrefs.OPT_CIDER_DOCK_STYLE, CIDER_DOCK_FLOATING);
+    }
+
+    /** Side of the search button in the pill bar and of the folded cover in the floating toolbar. */
+    public static int getCiderDockSide() {
+        return PatchSettingsPrefs.getInt(PatchSettingsPrefs.OPT_CIDER_DOCK_SIDE, CIDER_SIDE_RIGHT);
+    }
+
+    /** Tint the dock with the colour of the current cover. */
+    public static boolean isCiderDockAdaptive() {
+        return PatchSettingsPrefs.getBoolean(PatchSettingsPrefs.OPT_CIDER_DOCK_ADAPTIVE, false);
+    }
+
     /** Shrink the dock and fold the mini player into a cover bubble while scrolling down. */
     public static boolean isCiderScrollCollapseEnabled() {
         return PatchSettingsPrefs.getBoolean(PatchSettingsPrefs.OPT_CIDER_SCROLL_COLLAPSE, true);
