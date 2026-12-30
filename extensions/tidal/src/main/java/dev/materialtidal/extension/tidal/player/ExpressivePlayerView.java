@@ -4582,9 +4582,11 @@ public final class ExpressivePlayerView extends View {
         canvas.save();
         canvas.clipPath(auxPath);
 
-        fillPaint.setStyle(Paint.Style.FILL);
-        fillPaint.setColor(activePalette.capsuleSegmentBg);
-        canvas.drawRect(tempRect, fillPaint);
+        if (!(ciderArt && ciderBleedActive)) {
+            fillPaint.setStyle(Paint.Style.FILL);
+            fillPaint.setColor(activePalette.capsuleSegmentBg);
+            canvas.drawRect(tempRect, fillPaint);
+        }
 
         Bitmap coverBmp = currentCoverBitmap;
         if ((coverBmp == null || coverBmp.isRecycled()) && miniPlayer != null) {
