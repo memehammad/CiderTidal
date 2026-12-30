@@ -641,6 +641,8 @@ public final class MaterialYouColorEngine {
 
         final int[] outputRgbSet;
         final int[] lightOutputRgbSet;
+        /** The derived colours in a fixed order, so a colour of an older palette finds its successor. */
+        final int[] roles;
 
         PaletteSnapshot(int[] palette, boolean lightMode) {
             this.palette = palette;
@@ -895,6 +897,7 @@ public final class MaterialYouColorEngine {
                         LIGHT_AMBER_CONTAINER,
                         LIGHT_ERROR_DARK
                 };
+                this.roles = lightTracked;
                 int[] lUnique = new int[lightTracked.length];
                 int lCount = 0;
                 for (int c : lightTracked) {
@@ -1114,6 +1117,7 @@ public final class MaterialYouColorEngine {
                     n2_600
             };
 
+            this.roles = trackedOutputs;
             int[] unique = new int[trackedOutputs.length];
             int count = 0;
             for (int c : trackedOutputs) {
@@ -1207,6 +1211,80 @@ public final class MaterialYouColorEngine {
     }
 
     private static volatile boolean cachedCiderBlack;
+    private static volatile int cachedAlbumKey;
+
+    // ---- Colours that follow the current album ----
+
+    /** Colour of an earlier album palette to its role. Null as long as the palette never changed. */
+    private static volatile android.util.SparseIntArray retiredRoles;
+    private static volatile boolean retiredLight;
+
+    private static void retire(PaletteSnapshot old) {
+        if (old == null) return;
+        android.util.SparseIntArray known = retiredRoles;
+        android.util.SparseIntArray next = known == null || retiredLight != old.isLightMode || known.size() > 4000
+                ? new android.util.SparseIntArray() : known.clone();
+        for (int i = old.roles.length - 1; i >= 0; i--) {
+            int rgb = old.roles[i] & 0x00FFFFFF;
+            if (rgb != 0x000000 && rgb != 0xFFFFFF) next.put(rgb, i);
+        }
+        retiredLight = old.isLightMode;
+        retiredRoles = next;
+    }
+
+    /** Successor of a colour that an earlier album palette handed out, or -1. */
+    private static int successor(PaletteSnapshot snap, int rgb) {
+        android.util.SparseIntArray known = retiredRoles;
+        if (known == null || retiredLight != snap.isLightMode) return -1;
+        int role = known.get(rgb, -1);
+        return role < 0 || role >= snap.roles.length ? -1 : snap.roles[role] & 0x00FFFFFF;
+    }
+
+    static int[] currentTones() {
+        return snapshot().palette.clone();
+    }
+
+    static Context anyContext() {
+        return resolvePreferredContext();
+    }
+
+    /** One step of the fade to a new album's colours: everything on screen draws itself again. */
+    static void onAlbumPaletteStep(boolean last) {
+        if (!MaterialYouConfig.isMaterialYouEnabled()) return;
+        try {
+            int bg = getSurfaceBase();
+            syncWave2IfActive();
+            WeakReference<Activity> ref = currentActivityRef;
+            Activity act = ref != null ? ref.get() : null;
+            if (act != null && !act.isFinishing() && !act.isDestroyed()) {
+                if (last) {
+                    applyActivityTheme(act);
+                } else {
+                    Window window = act.getWindow();
+                    View decor = window != null ? window.peekDecorView() : null;
+                    if (decor != null) decor.setBackgroundColor(bg);
+                }
+            }
+            List<View> hosts = new ArrayList<>();
+            synchronized (COMPOSE_HOST_CLASSIFICATION) {
+                for (Map.Entry<View, Integer> e : COMPOSE_HOST_CLASSIFICATION.entrySet()) {
+                    View v = e.getKey();
+                    if (v != null && e.getValue() != null && e.getValue() != 0 && v.isShown()) hosts.add(v);
+                }
+            }
+            for (View host : hosts) {
+                synchronized (FRAGMENT_COMPOSE_PENDING_INVAL) {
+                    FRAGMENT_COMPOSE_PENDING_INVAL.put(host, Boolean.TRUE);
+                }
+                resetLayerTypeAndInvalidate(host);
+            }
+        } catch (Throwable ignored) {
+        }
+        try {
+            dev.materialtidal.extension.tidal.navbar.ExpressiveScaffoldBridge.refreshActiveViews();
+        } catch (Throwable ignored) {
+        }
+    }
 
     private static PaletteSnapshot snapshot() {
         long now = System.currentTimeMillis();
@@ -1215,11 +1293,15 @@ public final class MaterialYouColorEngine {
         // Refresh periodically or immediately if effective Light/Dark mode changed.
         // The page colours can change (or be loaded from storage) after the first palette was built.
         boolean ciderBlack = MaterialYouConfig.isCiderBlack();
+        int albumKey = AlbumPalette.key(resolvePreferredContext());
         if (snap == null || snap.isLightMode != light || cachedCiderBlack != ciderBlack
+                || cachedAlbumKey != albumKey
                 || (now - lastPaletteFetchMs) > 4000L) {
+            if (cachedAlbumKey != albumKey) retire(snap);
             snap = new PaletteSnapshot(loadSystemPalette(), light);
             cachedSnapshot = snap;
             cachedCiderBlack = ciderBlack;
+            cachedAlbumKey = albumKey;
             lastPaletteFetchMs = now;
             logPaletteIfChanged(snap, lastPaletteSource);
         }
@@ -1302,6 +1384,7 @@ public final class MaterialYouColorEngine {
         } else {
             lastPaletteSource = SOURCE_FALLBACK;
         }
+        AlbumPalette.apply(out);
         return out;
     }
 
@@ -1716,7 +1799,8 @@ public final class MaterialYouColorEngine {
             if (snap.isLightMonetOutputRgb(rgb)) {
                 return argb;
             }
-            int mapped = remapUnambiguousDarkTokenForLight(snap, rgb);
+            int mapped = successor(snap, rgb);
+            if (mapped == -1) mapped = remapUnambiguousDarkTokenForLight(snap, rgb);
             return (mapped == -1) ? argb : (alpha | (mapped & 0x00FFFFFF));
         }
 
@@ -1724,7 +1808,10 @@ public final class MaterialYouColorEngine {
             return argb;
         }
 
-        int mapped = -1;
+        int mapped = successor(snap, rgb);
+        if (mapped != -1) {
+            return alpha | mapped;
+        }
         switch (rgb) {
             // Wave 2 / Wave 1 primary cyan accents
             case 0x33FFEE:
@@ -2066,7 +2153,10 @@ public final class MaterialYouColorEngine {
             if (snap.isLightMonetOutputRgb(rgb)) {
                 return composeColor;
             }
-            int mapped = -1;
+            int mapped = successor(snap, rgb);
+            if (mapped != -1) {
+                return ((long) (alpha | mapped)) << 32;
+            }
             if ((rgb == 0x000000 || rgb == 0x080808) && alpha == 0xFF000000) {
                 mapped = snap.surfaceBase;
             } else if ((rgb == 0xFFFFFF || rgb == 0xEBEBFF) && ((alpha >>> 24) >= 8 && (alpha >>> 24) <= 0x3A)) {
@@ -2096,6 +2186,15 @@ public final class MaterialYouColorEngine {
      * and already-mapped Monet colors.
      */
     public static long remapComposeForegroundColor(long composeColor) {
+        if (retiredRoles != null && (composeColor & 0x3FL) == 0L && MaterialYouConfig.isMaterialYouEnabled()) {
+            int argb = (int) (composeColor >>> 32);
+            PaletteSnapshot snap = snapshot();
+            int rgb = argb & 0x00FFFFFF;
+            int mapped = snap.isKnownOutputRgb(rgb) ? -1 : successor(snap, rgb);
+            if (mapped != -1) {
+                return ((long) ((argb & 0xFF000000) | mapped)) << 32;
+            }
+        }
         if (!MaterialYouConfig.isMaterialYouEnabled() || !isLightMode()) {
             return composeColor;
         }

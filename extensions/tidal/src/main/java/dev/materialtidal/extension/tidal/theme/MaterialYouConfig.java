@@ -459,6 +459,16 @@ public final class MaterialYouConfig {
         return PatchSettingsPrefs.getBoolean(PatchSettingsPrefs.OPT_CIDER_SCROLL_COLLAPSE, true);
     }
 
+    /** Mini player in the app's Material You colours; it takes the cover's colour while it opens. */
+    public static boolean isCiderMiniInAppColours() {
+        return PatchSettingsPrefs.getBoolean(PatchSettingsPrefs.OPT_CIDER_MINI_APP_COLOURS, true);
+    }
+
+    /** Material You colours come from the current cover instead of the wallpaper. */
+    public static boolean isAlbumColours() {
+        return PatchSettingsPrefs.getBoolean(PatchSettingsPrefs.OPT_CIDER_ALBUM_COLOURS, false);
+    }
+
     /** Sideways rows leave swipes that are not clearly sideways to the page; works with every look. */
     public static boolean isCiderCalmRows() {
         return PatchSettingsPrefs.getBoolean(PatchSettingsPrefs.OPT_CIDER_CALM_ROWS, true);

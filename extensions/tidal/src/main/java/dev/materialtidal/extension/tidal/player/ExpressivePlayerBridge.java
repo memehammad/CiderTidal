@@ -71,6 +71,13 @@ public final class ExpressivePlayerBridge {
     private static volatile int lastNativeDurMs = -1;
     private static volatile long lastNativeElapsedMs = 0L;
 
+    /** The full player covers the pages right now. */
+    public static boolean isPlayerShowing() {
+        ExpressivePlayerView v = activePlayerRef.get();
+        return v != null && v.isAttachedToWindow() && v.getGlobalVisibleRect(new android.graphics.Rect())
+                && v.isShown();
+    }
+
     private static volatile WeakReference<ExpressivePlayerView> activePlayerRef =
             new WeakReference<>(null);
 

@@ -1,5 +1,10 @@
 # CiderTidal changelog
 
+## v0.8.1
+
+- **App follows the album** (new setting, off by default): the whole app takes its Material You colours from the current cover instead of the wallpaper, and fades to the next one when the album changes.
+- **Mini player in app colours** (new setting, on by default): with Material You pages, the mini player uses the app's colours and fades into the cover's colour as it opens.
+
 ## v0.8.0
 
 First CiderTidal release. It is based on [MaterialTidal](https://github.com/ninocss/MaterialTidal) v0.7.0 by ninocss and adds a look and feel modelled on Cider for Android.

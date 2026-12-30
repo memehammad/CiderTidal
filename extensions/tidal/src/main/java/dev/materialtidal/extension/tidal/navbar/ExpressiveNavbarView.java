@@ -281,7 +281,7 @@ public final class ExpressiveNavbarView extends View {
     }
 
     /** The dock's icons are white, so a light theme keeps its dark dock. */
-    private static boolean isMaterialDock() {
+    static boolean isMaterialDock() {
         return MaterialYouConfig.isCiderMaterial() && !MaterialYouColorEngine.isLightMode();
     }
 

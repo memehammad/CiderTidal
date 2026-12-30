@@ -140,6 +140,8 @@ public final class PatchSettingsBottomSheet {
             PatchSettingsPrefs.OPT_CIDER_HOME_ORDER,
             PatchSettingsPrefs.OPT_CIDER_HOME_CHIPS,
             PatchSettingsPrefs.OPT_CIDER_CALM_ROWS,
+            PatchSettingsPrefs.OPT_CIDER_MINI_APP_COLOURS,
+            PatchSettingsPrefs.OPT_CIDER_ALBUM_COLOURS,
     };
     private static final int[] OPT_IDS_PLAYER_NOW = {
             PatchSettingsPrefs.OPT_PLAYER_COLOR_STYLE,
@@ -1239,6 +1241,31 @@ public final class PatchSettingsBottomSheet {
                     v -> PatchSettingsPrefs.setInt(PatchSettingsPrefs.OPT_CIDER_COLORS, v),
                     RELOAD_ACTIVITY,
                     true
+            ));
+            ciderGroup.add(createToggleRow(
+                    PatchSettingsIcons.ICON_PALETTE,
+                    de ? "App in den Farben des Albums" : "App follows the album",
+                    de ? "Material-You-Farben vom aktuellen Cover statt vom Hintergrundbild"
+                            : "Material You colours from the current cover instead of the wallpaper",
+                    MaterialYouConfig::isAlbumColours,
+                    v -> PatchSettingsPrefs.setBoolean(PatchSettingsPrefs.OPT_CIDER_ALBUM_COLOURS, v),
+                    RELOAD_ACTIVITY,
+                    false,
+                    null
+            ));
+            ciderGroup.add(createToggleRow(
+                    PatchSettingsIcons.ICON_PALETTE,
+                    de ? "Mini-Player in App-Farben" : "Mini player in app colours",
+                    de ? "Mit Material-You-Seiten; beim Öffnen geht er in die Coverfarbe über"
+                            : "With Material You pages; fades into the cover's colour as it opens",
+                    MaterialYouConfig::isCiderMiniInAppColours,
+                    v -> {
+                        PatchSettingsPrefs.setBoolean(PatchSettingsPrefs.OPT_CIDER_MINI_APP_COLOURS, v);
+                        dev.materialtidal.extension.tidal.navbar.ExpressiveScaffoldBridge.refreshActiveViews();
+                    },
+                    RELOAD_NONE,
+                    false,
+                    null
             ));
             ciderGroup.add(createToggleRow(
                     PatchSettingsIcons.ICON_PALETTE,

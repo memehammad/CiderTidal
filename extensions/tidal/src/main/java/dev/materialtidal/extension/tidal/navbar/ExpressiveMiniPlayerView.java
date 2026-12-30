@@ -35,6 +35,7 @@ import dev.materialtidal.extension.tidal.player.CoverLiquidTransitionRenderer;
 import dev.materialtidal.extension.tidal.player.ExpressivePlayerView;
 import dev.materialtidal.extension.tidal.playlist.ExpressiveMediaStyleKit;
 import dev.materialtidal.extension.tidal.theme.ExpressiveLoadingIndicatorDrawable;
+import dev.materialtidal.extension.tidal.theme.AlbumPalette;
 import dev.materialtidal.extension.tidal.theme.MaterialYouColorEngine;
 import dev.materialtidal.extension.tidal.theme.MaterialYouConfig;
 
@@ -76,8 +77,11 @@ public final class ExpressiveMiniPlayerView extends View {
         final Bitmap bitmap;
         final int accentRgb;
         final boolean hasAccent;
+        /** What the app's palette is built from when it follows the album. */
+        final int seed;
 
-        CachedArt(Bitmap bitmap, int accentRgb, boolean hasAccent) {
+        CachedArt(Bitmap bitmap, int accentRgb, boolean hasAccent, int seed) {
+            this.seed = seed;
             this.bitmap = bitmap;
             this.accentRgb = accentRgb;
             this.hasAccent = hasAccent;
@@ -400,14 +404,20 @@ public final class ExpressiveMiniPlayerView extends View {
             if (loaded != null) {
                 int accent = 0;
                 boolean hasAccent = false;
+                int seed = 0;
                 Bitmap sample = null;
                 try {
                     sample = ExpressiveMediaStyleKit.shrink(loaded);
+                    int own = ExpressiveMediaStyleKit.buildMonetPalette().primaryAccent;
                     ExpressiveMediaStyleKit.ExpressivePalette pal =
                             ExpressiveMediaStyleKit.derivePaletteFromSample(sample);
                     if (pal != null) {
                         accent = pal.primaryAccent;
                         hasAccent = true;
+                        // A cover without colour gets the app's own accent back
+                        seed = accent == own
+                                || accent == ExpressiveMediaStyleKit.buildMonetPalette().primaryAccent
+                                ? AlbumPalette.GREY : accent;
                     }
                 } catch (Throwable ignored) {
                 } finally {
@@ -415,7 +425,7 @@ public final class ExpressiveMiniPlayerView extends View {
                         sample.recycle();
                     }
                 }
-                final CachedArt entry = new CachedArt(loaded, accent, hasAccent);
+                final CachedArt entry = new CachedArt(loaded, accent, hasAccent, seed);
                 ART_CACHE.put(requestedId, entry);
                 MAIN_HANDLER.post(() -> {
                     if (requestedId.equals(heldCover)) {
@@ -440,6 +450,7 @@ public final class ExpressiveMiniPlayerView extends View {
         targetAccentRgb = entry.accentRgb;
         targetHasAccent = entry.hasAccent;
         glowColorProgress = 0f;
+        AlbumPalette.onCover(entry.seed);
         startAnimationLoop();
     }
 
@@ -978,7 +989,7 @@ public final class ExpressiveMiniPlayerView extends View {
     public void drawSheetBaseGlass(Canvas canvas, RectF sheetRect, float radius) {
         if (MaterialYouConfig.isCiderPlayerEnabled()) {
             // The same card colour as at rest, so nothing changes when the overlay takes over or lets go
-            int tint = resolveCurrentAccentStrength() > 0.01f ? resolveCurrentAccentRgb() : 0xFF8A7A6E;
+            int tint = cardTint();
             fillPaint.setStyle(Paint.Style.FILL);
             fillPaint.setColor(MaterialYouColorEngine.withAlpha(ciderMiniSurface(tint), 0xF2));
             canvas.drawRoundRect(sheetRect, radius, radius, fillPaint);
@@ -1097,7 +1108,7 @@ public final class ExpressiveMiniPlayerView extends View {
         float artSize = Math.min(46f * density, cardH - 12f * density);
         float pad = (cardH - artSize) * 0.5f;
         artRect.set(left + pad, top + pad, left + pad + artSize, top + pad + artSize);
-        int tint = resolveCurrentAccentStrength() > 0.01f ? resolveCurrentAccentRgb() : 0xFF8A7A6E;
+        int tint = cardTint();
         drawCiderMiniDetails(canvas, cardH, tint, detail, pill && fold > 0.9f ? 1f : 0f);
         cardRect.set(ciderKept[0]);
         artRect.set(ciderKept[1]);
@@ -1464,7 +1475,7 @@ public final class ExpressiveMiniPlayerView extends View {
 
     private void drawCiderMini(Canvas canvas, float cardH, int accentRgb, float accentStrength, float fold) {
         float d = density;
-        int tint = accentStrength > 0.01f ? accentRgb : 0xFF8A7A6E;
+        int tint = cardTint();
         int bg = ciderMiniSurface(tint);
         float r = cardRect.height() * 0.5f;
 
@@ -1520,7 +1531,23 @@ public final class ExpressiveMiniPlayerView extends View {
         drawCiderMiniDetails(canvas, cardH, tint, detail, plain);
     }
 
+    /** In a dock tinted by the cover the card keeps the cover's colour too. */
+    private static boolean isInAppColours() {
+        return ExpressiveNavbarView.isMaterialDock() && MaterialYouConfig.isCiderMiniInAppColours()
+                && !MaterialYouConfig.isCiderDockAdaptive();
+    }
+
+    /** What button, wave and surface of the card are mixed from. */
+    private int cardTint() {
+        return isInAppColours() ? MaterialYouColorEngine.getPrimaryAccent() : getCiderTint();
+    }
+
     private static int ciderMiniSurface(int tint) {
+        if (isInAppColours()) {
+            // One step above the dock, with a little of the selected tab's colour
+            return MaterialYouColorEngine.blendRgb(MaterialYouColorEngine.getSurfaceContainerHighest(),
+                    MaterialYouColorEngine.getPrimaryContainer(), 0.35f);
+        }
         return MaterialYouColorEngine.blendRgb(desaturate(tint, 0.45f), 0xFF262422, 0.55f);
     }
 
