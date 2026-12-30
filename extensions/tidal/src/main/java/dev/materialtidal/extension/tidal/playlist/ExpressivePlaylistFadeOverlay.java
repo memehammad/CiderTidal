@@ -445,6 +445,10 @@ public final class ExpressivePlaylistFadeOverlay extends View {
                 // 3. Signature multi-stop downward cover fade
                 float fadeStart = effectiveHeroH * 0.34f;
                 canvas.drawRect(0f, fadeStart, w, effectiveHeroH, fadePaint);
+                // The blur's rounded-up last row would otherwise stay behind as a hairline
+                if (effectiveHeroH < h) {
+                    canvas.drawRect(0f, effectiveHeroH - 1f, w, Math.min(h, effectiveHeroH + 3f), bottomSolidPaint);
+                }
 
                 // 4. Top status-bar / toolbar legibility scrim
                 float topScrimEnd = Math.min(effectiveHeroH, statusBarInsetPx + 78f * density);
