@@ -41,6 +41,7 @@ import dev.materialtidal.patches.shared.EXPRESSIVE_HOME_TOP_BLUR_DRAW_ADAPTER_CL
 import dev.materialtidal.patches.shared.EXTENSION_PATH
 import dev.materialtidal.patches.shared.MATERIAL_YOU_CONFIG_CLASS
 import dev.materialtidal.patches.shared.MATERIAL_YOU_ENGINE_CLASS
+import dev.materialtidal.patches.tidal.gestures.rows.rowGesturePatch
 import dev.materialtidal.patches.tidal.theme.materialyou.MarketColorToStringFingerprint
 import dev.materialtidal.patches.tidal.theme.materialyou.materialYouThemePatch
 
@@ -572,7 +573,7 @@ val expressiveHomePatch = patch(
     default = true,
 ) {
     category("Layout")
-    dependsOn(materialYouThemePatch)
+    dependsOn(materialYouThemePatch, rowGesturePatch)
 
     compatibleWith(COMPATIBILITY_TIDAL)
 

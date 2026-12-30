@@ -36,6 +36,7 @@ import dev.materialtidal.patches.shared.EXPRESSIVE_MEDIA_PAGES_BRIDGE_CLASS
 import dev.materialtidal.patches.shared.EXTENSION_PATH
 import dev.materialtidal.patches.shared.MATERIAL_YOU_CONFIG_CLASS
 import dev.materialtidal.patches.shared.MATERIAL_YOU_ENGINE_CLASS
+import dev.materialtidal.patches.tidal.gestures.rows.rowGesturePatch
 import dev.materialtidal.patches.tidal.layout.playlist.expressivePlaylistPatch
 import dev.materialtidal.patches.tidal.theme.materialyou.materialYouThemePatch
 
@@ -196,7 +197,7 @@ val expressiveMediaPagesPatch = patch(
     default = true,
 ) {
     category("Layout")
-    dependsOn(materialYouThemePatch, expressivePlaylistPatch)
+    dependsOn(materialYouThemePatch, expressivePlaylistPatch, rowGesturePatch)
 
     compatibleWith(COMPATIBILITY_TIDAL)
 
