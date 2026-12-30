@@ -375,6 +375,10 @@ public final class ExpressiveMediaStyleKit {
         return ctx.getResources().getIdentifier(name, "id", dev.materialtidal.extension.tidal.util.ResPkg.get(ctx));
     }
 
+    public static int getStringId(Context ctx, String name) {
+        return ctx.getResources().getIdentifier(name, "string", dev.materialtidal.extension.tidal.util.ResPkg.get(ctx));
+    }
+
     public static float resolveStatusBarInsetPx(View rootView, float density) {
         float inset = 0f;
         Context ctx = rootView.getContext();

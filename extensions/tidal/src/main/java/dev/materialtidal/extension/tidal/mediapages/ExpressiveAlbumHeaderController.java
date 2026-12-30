@@ -200,7 +200,7 @@ final class ExpressiveAlbumHeaderController implements ExpressivePlaylistBridge.
 
         boolean heroFade = useHeroFade();
         heroCoverHeightPx = cider()
-                ? Math.round(statusBarInsetPx + dp(58f) + dp(266f) + dp(24f))
+                ? ciderCoverTopPx() + ciderCoverSizePx() + dp(20f)
                 : ExpressiveMediaStyleKit.computeHeroCoverHeightPx(context, density, statusBarInsetPx, heroFade);
 
         detachFromParent(artworkBackground);
@@ -274,10 +274,10 @@ final class ExpressiveAlbumHeaderController implements ExpressivePlaylistBridge.
                         ViewGroup.LayoutParams.MATCH_PARENT,
                         ViewGroup.LayoutParams.MATCH_PARENT
                 ));
-                int size = dp(cider() ? 266f : 220f);
-                FrameLayout.LayoutParams coverLp = new FrameLayout.LayoutParams(
-                        size, size, Gravity.TOP | Gravity.CENTER_HORIZONTAL);
-                coverLp.topMargin = Math.round(statusBarInsetPx + dp(cider() ? 58f : 66f));
+                int size = cider() ? ciderCoverSizePx() : dp(220f);
+                FrameLayout.LayoutParams coverLp = new FrameLayout.LayoutParams(size, size, squareCoverGravity());
+                coverLp.topMargin = squareCoverTopPx();
+                coverLp.setMarginStart(ciderSideBySide() ? dp(CIDER_LAND_MARGIN_DP) : 0);
                 container.addView(animatedAlbumCover, coverLp);
             }
         } else {
@@ -298,7 +298,7 @@ final class ExpressiveAlbumHeaderController implements ExpressivePlaylistBridge.
             ExpressiveMediaStyleKit.disableSlidingTextMarquee(titleView);
             titleView.setGravity(cider() ? Gravity.CENTER_HORIZONTAL : Gravity.START);
             titleView.setTextAlignment(cider() ? View.TEXT_ALIGNMENT_CENTER : View.TEXT_ALIGNMENT_VIEW_START);
-            titleView.setTextSize(TypedValue.COMPLEX_UNIT_SP, cider() ? 23f : 28f);
+            titleView.setTextSize(TypedValue.COMPLEX_UNIT_SP, cider() ? 22f : 28f);
             titleView.setTypeface(titleView.getTypeface(), Typeface.BOLD);
             titleView.setLetterSpacing(-0.02f);
             titleView.setLineSpacing(dpf(2f), 1f);
@@ -385,17 +385,17 @@ final class ExpressiveAlbumHeaderController implements ExpressivePlaylistBridge.
             primaryActionRow.setGravity(Gravity.CENTER);
             if (secondPlaybackButton != null) {
                 attachSourceHintOnTap(secondPlaybackButton);
-                primaryActionRow.addView(secondPlaybackButton, new LinearLayout.LayoutParams(dp(56f), dp(49f)));
+                primaryActionRow.addView(secondPlaybackButton, new LinearLayout.LayoutParams(dp(60f), dp(52f)));
             }
             if (firstPlaybackButton != null) {
                 attachSourceHintOnTap(firstPlaybackButton);
-                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(116f), dp(49f));
+                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(123f), dp(52f));
                 lp.setMarginStart(dp(2f));
                 primaryActionRow.addView(firstPlaybackButton, lp);
             }
             if (favoriteButton != null) {
                 detachFromParent(favoriteButton);
-                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(56f), dp(49f));
+                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(60f), dp(52f));
                 lp.setMarginStart(dp(2f));
                 primaryActionRow.addView(favoriteButton, lp);
             }
@@ -526,16 +526,19 @@ final class ExpressiveAlbumHeaderController implements ExpressivePlaylistBridge.
                     animatedAlbumCover.setLayoutParams(lp);
                 }
             } else {
-                int size = dp(cider() ? 266f : 220f);
-                int topM = Math.round(statusBarInsetPx + dp(cider() ? 58f : 66f));
+                int size = cider() ? ciderCoverSizePx() : dp(220f);
+                int topM = squareCoverTopPx();
+                int startM = ciderSideBySide() ? dp(CIDER_LAND_MARGIN_DP) : 0;
                 if (lp.width != size
                         || lp.height != size
                         || lp.topMargin != topM
-                        || lp.gravity != (Gravity.TOP | Gravity.CENTER_HORIZONTAL)) {
+                        || lp.getMarginStart() != startM
+                        || lp.gravity != squareCoverGravity()) {
+                    lp.setMarginStart(startM);
                     lp.width = size;
                     lp.height = size;
                     lp.topMargin = topM;
-                    lp.gravity = Gravity.TOP | Gravity.CENTER_HORIZONTAL;
+                    lp.gravity = squareCoverGravity();
                     animatedAlbumCover.setLayoutParams(lp);
                 }
             }
@@ -556,7 +559,7 @@ final class ExpressiveAlbumHeaderController implements ExpressivePlaylistBridge.
     private void onBind() {
         boolean heroFade = useHeroFade();
         heroCoverHeightPx = cider()
-                ? Math.round(statusBarInsetPx + dp(58f) + dp(266f) + dp(24f))
+                ? ciderCoverTopPx() + ciderCoverSizePx() + dp(20f)
                 : ExpressiveMediaStyleKit.computeHeroCoverHeightPx(context, density, statusBarInsetPx, heroFade);
 
         // Override fixed height set by Lfr;.c so rebuilt header wraps cleanly
@@ -575,6 +578,9 @@ final class ExpressiveAlbumHeaderController implements ExpressivePlaylistBridge.
         }
         if (artistNamesView != null) {
             ExpressiveMediaStyleKit.disableSlidingTextMarquee(artistNamesView);
+        }
+        if (cider()) {
+            cleanCiderArtistLine();
         }
         if (artworkBackground != null) {
             artworkBackground.setVisibility(View.GONE);
@@ -701,7 +707,7 @@ final class ExpressiveAlbumHeaderController implements ExpressivePlaylistBridge.
 
         if (secondPlaybackButton != null && secondPlaybackButton.getLayoutParams() instanceof LinearLayout.LayoutParams) {
             LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) secondPlaybackButton.getLayoutParams();
-            int targetMargin = firstVisible ? dp(10f) : 0;
+            int targetMargin = firstVisible && !cider() ? dp(10f) : 0;
             if (lp.getMarginStart() != targetMargin) {
                 lp.setMarginStart(targetMargin);
                 secondPlaybackButton.setLayoutParams(lp);
@@ -720,8 +726,9 @@ final class ExpressiveAlbumHeaderController implements ExpressivePlaylistBridge.
     static int ciderFlatTone(int accent) {
         float[] hsv = new float[3];
         android.graphics.Color.colorToHSV(accent, hsv);
-        hsv[1] = Math.min(0.62f, hsv[1] * 0.85f);
-        hsv[2] = 0.27f;
+        // Clearly coloured but dark enough for white type; grey covers stay grey
+        hsv[1] = hsv[1] < 0.12f ? hsv[1] : Math.min(0.88f, 0.25f + hsv[1] * 0.75f);
+        hsv[2] = 0.31f;
         return android.graphics.Color.HSVToColor(hsv);
     }
 
@@ -738,6 +745,55 @@ final class ExpressiveAlbumHeaderController implements ExpressivePlaylistBridge.
         return MaterialYouConfig.isCiderPlayerEnabled() && MaterialYouConfig.isCiderPagesEnabled();
     }
 
+    private static final float CIDER_LAND_MARGIN_DP = 72f;
+
+    private boolean ciderSideBySide() {
+        android.util.DisplayMetrics m = context.getResources().getDisplayMetrics();
+        return cider() && m.widthPixels > m.heightPixels;
+    }
+
+    /** Cider: 283dp on a 411dp wide phone; landscape has to fit the height instead. */
+    private int ciderCoverSizePx() {
+        android.util.DisplayMetrics m = context.getResources().getDisplayMetrics();
+        if (ciderSideBySide()) {
+            return Math.min(dp(300f), Math.max(dp(140f), m.heightPixels - ciderCoverTopPx() - dp(96f)));
+        }
+        return Math.min(dp(340f), Math.round(Math.min(m.widthPixels, m.heightPixels * 0.62f) * 0.69f));
+    }
+
+    private int ciderCoverTopPx() {
+        return Math.round(statusBarInsetPx + dp(ciderSideBySide() ? 12f : 54f));
+    }
+
+    private int squareCoverTopPx() {
+        return cider() ? ciderCoverTopPx() : Math.round(statusBarInsetPx + dp(66f));
+    }
+
+    private int squareCoverGravity() {
+        return Gravity.TOP | (ciderSideBySide() ? Gravity.START : Gravity.CENTER_HORIZONTAL);
+    }
+
+    /** "Album by Name >" becomes just "Name", as in Cider. */
+    private void cleanCiderArtistLine() {
+        if (artistNamesView == null) return;
+        artistNamesView.setCompoundDrawablesRelative(null, null, null, null);
+        artistNamesView.setCompoundDrawables(null, null, null, null);
+        try {
+            int rid = ExpressiveMediaStyleKit.getStringId(context, "album_by");
+            CharSequence cur = artistNamesView.getText();
+            if (rid == 0 || cur == null) return;
+            String mark = "\u0001";
+            String[] around = context.getString(rid, mark).split(mark, -1);
+            String t = cur.toString();
+            if (around.length == 2 && t.length() > around[0].length() + around[1].length()
+                    && t.startsWith(around[0]) && t.endsWith(around[1])
+                    && !(around[0].isEmpty() && around[1].isEmpty())) {
+                artistNamesView.setText(t.substring(around[0].length(), t.length() - around[1].length()));
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
     private boolean useHeroFade() {
         return !cider() && MaterialYouConfig.isPlaylistHeroCoverFadeEnabled();
     }
@@ -745,7 +801,7 @@ final class ExpressiveAlbumHeaderController implements ExpressivePlaylistBridge.
     /** Cider look: [shuffle | Play | +] joined, outer ends fully round, inner corners 8dp. */
     private void styleCiderButtons() {
         try {
-            float outer = dpf(25f);
+            float outer = dpf(26f);
             float inner = dpf(8f);
             int dark = 0xFF1D120C;
             styleCiderButton(secondPlaybackButton, new float[]{outer, outer, inner, inner, inner, inner, outer, outer},
@@ -776,7 +832,31 @@ final class ExpressiveAlbumHeaderController implements ExpressivePlaylistBridge.
         btn.setMinimumHeight(0);
         btn.setPadding(dp(8f), 0, dp(8f), 0);
         tintCiderContent(btn, fg, iconOnly);
-        if (iconOnly) centerCiderContent(btn);
+        if (iconOnly) {
+            centerCiderContent(btn);
+            keepIconCentred(btn);
+        }
+    }
+
+    private final java.util.Set<View> centredButtons =
+            java.util.Collections.newSetFromMap(new WeakHashMap<>());
+
+    /** TIDAL pins this icon to the top because a label normally sits below it. */
+    private void keepIconCentred(View btn) {
+        View icon = ExpressiveMediaStyleKit.findView(btn, idIcon);
+        if (icon == null || icon == btn || !centredButtons.add(btn)) return;
+        btn.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
+            float x = 0f, y = 0f;
+            View c = icon;
+            while (c != btn && c.getParent() instanceof View) {
+                x += c.getLeft();
+                y += c.getTop();
+                c = (View) c.getParent();
+            }
+            icon.setTranslationX((btn.getWidth() - icon.getWidth()) * 0.5f - x);
+            icon.setTranslationY((btn.getHeight() - icon.getHeight()) * 0.5f - y);
+        });
+        btn.requestLayout();
     }
 
     private void centerCiderContent(View v) {
@@ -873,21 +953,30 @@ final class ExpressiveAlbumHeaderController implements ExpressivePlaylistBridge.
             return;
         }
         int hPad = dp(20f);
+        if (ciderSideBySide()) {
+            // Landscape: cover on the left, title and buttons beside it
+            foregroundColumn.setPaddingRelative(
+                    dp(CIDER_LAND_MARGIN_DP) + ciderCoverSizePx() + dp(24f),
+                    ciderCoverTopPx() + dp(4f), dp(CIDER_LAND_MARGIN_DP), dp(16f));
+            foregroundColumn.setMinimumHeight(ciderCoverTopPx() + ciderCoverSizePx() + dp(20f));
+            return;
+        }
         int topPad = cider()
-                ? Math.round(statusBarInsetPx + dp(58f) + dp(266f) + dp(16f))
+                ? ciderCoverTopPx() + ciderCoverSizePx() + dp(18f)
                 : ExpressiveMediaStyleKit.computeHeaderForegroundTopPadPx(
                         density, statusBarInsetPx, heroCoverHeightPx, heroFade);
-        foregroundColumn.setPaddingRelative(hPad, topPad, hPad, dp(10f));
+        foregroundColumn.setPaddingRelative(hPad, topPad, hPad, dp(cider() ? 18f : 10f));
     }
 
     private void updateTopSpacingForInsets() {
         boolean heroFade = useHeroFade();
         if (!heroFade) {
-            heroCoverHeightPx = ExpressiveMediaStyleKit.computeHeroCoverHeightPx(
-                    context, density, statusBarInsetPx, false);
+            heroCoverHeightPx = cider()
+                    ? ciderCoverTopPx() + ciderCoverSizePx() + dp(20f)
+                    : ExpressiveMediaStyleKit.computeHeroCoverHeightPx(context, density, statusBarInsetPx, false);
             if (animatedAlbumCover != null && animatedAlbumCover.getLayoutParams() instanceof FrameLayout.LayoutParams) {
                 FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) animatedAlbumCover.getLayoutParams();
-                lp.topMargin = Math.round(statusBarInsetPx + dp(cider() ? 58f : 66f));
+                lp.topMargin = squareCoverTopPx();
                 animatedAlbumCover.setLayoutParams(lp);
             }
         }
@@ -902,7 +991,7 @@ final class ExpressiveAlbumHeaderController implements ExpressivePlaylistBridge.
         clearCoverInsetsAndForceLayout(heroFade);
         if (albumArtworkCard != null) {
             if (cider()) {
-                ExpressiveMediaStyleKit.configureCardViewFlat(albumArtworkCard, dpf(5f), dpf(8f));
+                ExpressiveMediaStyleKit.configureCardViewFlat(albumArtworkCard, dpf(8f), dpf(8f));
                 albumArtworkCard.setElevation(dpf(8f));
             } else if (!heroFade && MaterialYouConfig.isExpressiveCoverShapesEnabled() && coverImageView != null) {
                 ExpressiveMediaStyleKit.configureCardViewFlat(albumArtworkCard, 0f, 0f);

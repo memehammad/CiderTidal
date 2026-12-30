@@ -5378,8 +5378,8 @@ public final class ExpressivePlayerView extends View {
         float lr = easeInOutCubic(lyricsReveal);
 
         strokePaint.setStrokeCap(Paint.Cap.ROUND);
-        strokePaint.setColor(0x66FFFFFF);
-        strokePaint.setStrokeWidth(2.4f * density);
+        strokePaint.setColor(0x40FFFFFF);
+        strokePaint.setStrokeWidth(3f * density);
         float restStart = Math.min(trackRight, thumbX + 6f * density);
         if (restStart < trackRight) canvas.drawLine(restStart, cy, trackRight, cy, strokePaint);
         fillPaint.setStyle(Paint.Style.FILL);
@@ -5396,15 +5396,15 @@ public final class ExpressivePlayerView extends View {
                 canvas.drawLine(trackLeft, cy, activeEnd, cy, strokePaint);
             } else {
                 ciderPath.reset();
-                float wavelength = 30f * density;
+                float wavelength = 36f * density;
                 float k = (float) (Math.PI * 2.0 / wavelength);
                 float step = 2f * density;
-                float minAmp = 2.4f * density;
-                float maxAmp = 9.5f * density;
+                float minAmp = 0.8f * density;
+                float maxAmp = 9f * density;
                 float taper = 8f * density;
                 ciderPath.moveTo(trackLeft, cy);
                 for (float dx = step; dx < activeLen; dx += step) {
-                    float frac = dx / Math.max(trackW * 0.62f, 1f);
+                    float frac = dx / Math.max(activeLen, trackW * 0.4f);
                     float amp = (minAmp + (maxAmp - minAmp) * Math.min(1f, frac)) * morph;
                     float toEnd = activeLen - dx;
                     if (toEnd < taper) amp *= toEnd / taper;
@@ -5416,7 +5416,7 @@ public final class ExpressivePlayerView extends View {
             }
         }
 
-        float barH = (32f - 8f * lr) * density * (0.85f + 0.15f * thumbScale);
+        float barH = (38f - 12f * lr) * density * (0.85f + 0.15f * thumbScale);
         float barW = 4f * density;
         ciderRect.set(thumbX - barW * 0.5f, cy - barH * 0.5f, thumbX + barW * 0.5f, cy + barH * 0.5f);
         fillPaint.setColor(CIDER_FG);
@@ -5477,6 +5477,13 @@ public final class ExpressivePlayerView extends View {
         return hrs > 0 ? String.format(Locale.US, "%d:%02d:%02d", hrs, m, s) : String.format(Locale.US, "%d:%02d", m, s);
     }
 
+    private float ciderPlayingMorph() {
+        if (MaterialYouConfig.isPlayerSquigglySeekbarEnabled()) {
+            return Math.max(0f, Math.min(1f, waveAmpMorph));
+        }
+        return "PLAYING".equals(playState) || "BUFFERING".equals(playState) ? 1f : 0f;
+    }
+
     private void drawCiderTransport(Canvas canvas) {
         float lr = easeInOutCubic(lyricsReveal);
         float sp = 1f - 0.06f * buttonPress[HIT_PREV];
@@ -5495,7 +5502,9 @@ public final class ExpressivePlayerView extends View {
         canvas.restore();
 
         RectF pl = activePlayRect;
-        float pr = 24f * density * (1f - lr) + pl.height() * 0.5f * lr;
+        // Rounded rectangle while playing, full pill when paused
+        float pillMix = Math.max(lr, 1f - ciderPlayingMorph());
+        float pr = 21f * density * (1f - pillMix) + pl.height() * 0.5f * pillMix;
         canvas.save();
         canvas.scale(spl, spl, pl.centerX(), pl.centerY());
         fillPaint.setStyle(Paint.Style.FILL);

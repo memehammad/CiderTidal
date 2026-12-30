@@ -1333,7 +1333,7 @@ public final class ExpressiveMiniPlayerView extends View {
             float split = prog < 0f ? maxW : textLeft + maxW * Math.max(0f, Math.min(1f, prog)) - textLeft;
             ciderStroke.setStyle(Paint.Style.STROKE);
             ciderStroke.setStrokeCap(Paint.Cap.ROUND);
-            ciderStroke.setStrokeWidth(2.4f * d);
+            ciderStroke.setStrokeWidth(3f * d);
             ciderStroke.setColor(MaterialYouColorEngine.withAlpha(cream, 0x70));
             if (split < maxW - 2f * d) {
                 canvas.drawLine(textLeft + split + 3f * d, waveY, textLeft + maxW, waveY, ciderStroke);
@@ -1341,8 +1341,8 @@ public final class ExpressiveMiniPlayerView extends View {
             if (split > 2f * d) {
                 ciderStroke.setColor(cream);
                 ciderWavePath.reset();
-                float wl = 22f * d;
-                float amp = 3.2f * d;
+                float wl = Math.max(38f * d, maxW / 5f);
+                float amp = 2.4f * d;
                 ciderWavePath.moveTo(textLeft, waveY);
                 for (float x = 1.5f * d; x < split; x += 1.5f * d) {
                     float taper = Math.min(1f, Math.min(x, split - x) / (8f * d));

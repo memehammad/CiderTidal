@@ -528,15 +528,35 @@ final class ExpressiveDynamicPageController {
     private void styleCiderTrackRow(View row) {
         ExpressiveAlbumHeaderController a = albumHeaderRef != null ? albumHeaderRef.get() : null;
         String albumArtist = a != null ? a.getArtistText() : "";
-        row.setBackground(null);
-        if (!Boolean.TRUE.equals(STYLED_CHILD_ROWS.get(row))) {
-            STYLED_CHILD_ROWS.put(row, Boolean.TRUE);
-        }
+        STYLED_CHILD_ROWS.put(row, Boolean.TRUE);
+        // One rounded card around the whole list: only its first and last row have round corners
+        int pos = recyclerView != null ? recyclerView.getChildAdapterPosition(row) : -1;
+        boolean first = !isSameRowType(pos, pos - 1);
+        boolean last = !isSameRowType(pos, pos + 1);
+        float r = ExpressiveMediaStyleKit.dpf(density, 20f);
+        float t = first ? r : 0f;
+        float b = last ? r : 0f;
+        float[] radii = {t, t, t, t, b, b, b, b};
+        int side = ExpressiveMediaStyleKit.dp(density, 12f);
+        GradientDrawable card = new GradientDrawable();
+        card.setCornerRadii(radii);
+        card.setColor(0x14FFFFFF);
+        row.setBackground(new android.graphics.drawable.InsetDrawable(card, side, 0, side, 0));
         GradientDrawable mask = new GradientDrawable();
-        mask.setCornerRadius(ExpressiveMediaStyleKit.dpf(density, 12f));
+        mask.setCornerRadii(radii);
         mask.setColor(0xFFFFFFFF);
-        row.setForeground(new RippleDrawable(ColorStateList.valueOf(0x22FFFFFF), null, mask));
+        row.setForeground(new RippleDrawable(ColorStateList.valueOf(0x22FFFFFF), null,
+                new android.graphics.drawable.InsetDrawable(mask, side, 0, side, 0)));
+        // The background's insets become padding, which keeps number and menu inside the card
+        row.setPadding(side, 0, side, 0);
         tintCiderRow(row, albumArtist);
+        CiderRowDuration.apply(row, idOptions, CiderRowDuration.read(recyclerView, pos), density);
+    }
+
+    private boolean isSameRowType(int pos, int other) {
+        RecyclerView.Adapter<?> a = recyclerView != null ? recyclerView.getAdapter() : null;
+        if (a == null || pos < 0 || other < 0 || other >= a.getItemCount()) return false;
+        return a.getItemViewType(pos) == a.getItemViewType(other);
     }
 
     private void tintCiderRow(View v, String albumArtist) {

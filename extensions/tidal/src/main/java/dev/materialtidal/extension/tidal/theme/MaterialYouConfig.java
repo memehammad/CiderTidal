@@ -429,8 +429,16 @@ public final class MaterialYouConfig {
     }
 
     public static boolean isPlayerWaveformSeekbarEnabled() {
-        return isWaveformSeekbarPatchInstalled()
-                && PatchSettingsPrefs.getBoolean(PatchSettingsPrefs.OPT_WAVEFORM_ENABLED, defaultPlayerWaveformSeekbarEnabled());
+        if (!isWaveformSeekbarPatchInstalled()) return false;
+        // The Cider player keeps Cider's wave unless its own switch asks for the song waveform
+        return isCiderPlayerEnabled()
+                ? PatchSettingsPrefs.getBoolean(PatchSettingsPrefs.OPT_CIDER_WAVEFORM, false)
+                : PatchSettingsPrefs.getBoolean(PatchSettingsPrefs.OPT_WAVEFORM_ENABLED, defaultPlayerWaveformSeekbarEnabled());
+    }
+
+    public static void setPlayerWaveformSeekbarEnabled(boolean on) {
+        PatchSettingsPrefs.setBoolean(isCiderPlayerEnabled()
+                ? PatchSettingsPrefs.OPT_CIDER_WAVEFORM : PatchSettingsPrefs.OPT_WAVEFORM_ENABLED, on);
     }
 
     public static int defaultPlayerWaveformStyle() {

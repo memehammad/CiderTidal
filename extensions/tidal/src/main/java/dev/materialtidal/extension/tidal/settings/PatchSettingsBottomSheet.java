@@ -138,6 +138,7 @@ public final class PatchSettingsBottomSheet {
     };
     private static final int[] OPT_IDS_PLAYER_WAVEFORM = {
             PatchSettingsPrefs.OPT_WAVEFORM_ENABLED,
+            PatchSettingsPrefs.OPT_CIDER_WAVEFORM,
             PatchSettingsPrefs.OPT_WAVEFORM_STYLE,
             PatchSettingsPrefs.OPT_WAVEFORM_BAR_DENSITY,
             PatchSettingsPrefs.OPT_WAVEFORM_LIVE_REACTIVE,
@@ -3003,7 +3004,7 @@ public final class PatchSettingsBottomSheet {
                     de ? "Ersetzt die Suchleiste durch eine echte Song-Wellenform"
                             : "Replaces the player seekbar with a song-derived waveform",
                     MaterialYouConfig::isPlayerWaveformSeekbarEnabled,
-                    v -> PatchSettingsPrefs.setBoolean(PatchSettingsPrefs.OPT_WAVEFORM_ENABLED, v),
+                    MaterialYouConfig::setPlayerWaveformSeekbarEnabled,
                     RELOAD_NONE,
                     false,
                     onExtraToggle
