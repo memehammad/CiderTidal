@@ -623,6 +623,17 @@ final class ExpressiveMyTracksController {
         int surfaceContainerHighest = MaterialYouColorEngine.getSurfaceContainerHighest();
         int onSurface = MaterialYouColorEngine.getOnSurface();
 
+        // Cider look: neutral greys and a white (light mode: black) main button
+        boolean cider = dev.materialtidal.extension.tidal.theme.MaterialYouConfig.isCiderLook();
+        int ciderInk = light ? 0xFF111111 : 0xFFFFFFFF;
+        if (cider) {
+            primaryAccent = ciderInk;
+            onPrimary = light ? 0xFFFFFFFF : 0xFF1D1D1D;
+            tertiaryAccent = ciderInk;
+            onTertiary = ciderInk;
+            onTertiaryContainer = ciderInk;
+        }
+
         if (heroCard != null) {
             int gradStart = light
                     ? tertiaryContainer
@@ -630,7 +641,7 @@ final class ExpressiveMyTracksController {
             int gradEnd = light
                     ? MaterialYouColorEngine.blendRgb(tertiaryContainer, tertiaryAccent, 0.14f)
                     : MaterialYouColorEngine.blendRgb(tertiaryContainer, surfaceContainer, 0.42f);
-            heroCard.setBackground(ExpressiveCollectionChrome.createExpressiveCardDrawable(
+            heroCard.setBackground(cider ? ExpressiveCollectionChrome.ciderCard(density) : ExpressiveCollectionChrome.createExpressiveCardDrawable(
                     gradStart,
                     gradEnd,
                     ExpressiveMediaStyleKit.dpf(density, 28f),
@@ -642,7 +653,7 @@ final class ExpressiveMyTracksController {
             ));
         }
         if (heroBadgeView != null) {
-            heroBadgeView.setBackground(ExpressiveCollectionChrome.createShapeBadgeDrawable(
+            heroBadgeView.setBackground(cider ? ExpressiveCollectionChrome.ciderBadge(density) : ExpressiveCollectionChrome.createShapeBadgeDrawable(
                     ExpressiveCoverShapes.SHAPE_COOKIE_8, tertiaryAccent));
             heroBadgeView.setImageTintList(ColorStateList.valueOf(onTertiary));
             heroBadgeView.setTag(MaterialYouColorEngine.TAG_EXPRESSIVE_STYLED, Boolean.TRUE);
@@ -679,6 +690,23 @@ final class ExpressiveMyTracksController {
                 idIcon,
                 idText
         );
+
+        if (cider) {
+            // Joined like everywhere else in the Cider look
+            if (shuffleButton != null && shuffleButton.getLayoutParams() instanceof LinearLayout.LayoutParams) {
+                LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) shuffleButton.getLayoutParams();
+                if (lp.getMarginStart() != dp(2f)) {
+                    lp.setMarginStart(dp(2f));
+                    shuffleButton.setLayoutParams(lp);
+                }
+            }
+            dev.materialtidal.extension.tidal.playlist.CiderButtons.style(density, idIcon, idText, playButton,
+                    dev.materialtidal.extension.tidal.playlist.CiderButtons.radii(density, true, false),
+                    primaryAccent, onPrimary, false);
+            dev.materialtidal.extension.tidal.playlist.CiderButtons.style(density, idIcon, idText, shuffleButton,
+                    dev.materialtidal.extension.tidal.playlist.CiderButtons.radii(density, false, true),
+                    light ? 0xFFDEDEDE : 0xFF333333, ciderInk, false);
+        }
 
         boolean offlineChecked = offlineSwitch instanceof CompoundButton
                 && ((CompoundButton) offlineSwitch).isChecked();

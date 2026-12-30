@@ -893,7 +893,7 @@ final class ExpressiveDynamicPageController {
             }
             overlayAdded = true;
             ViewGroup parent = (ViewGroup) artView.getParent();
-            boolean heroFade = MaterialYouConfig.isPlaylistHeroCoverFadeEnabled();
+            boolean heroFade = MaterialYouConfig.isCiderLook() || MaterialYouConfig.isPlaylistHeroCoverFadeEnabled();
             float statusInset = ExpressiveMediaStyleKit.resolveStatusBarInsetPx(header, density);
             heroCoverHeightPx = Math.max(ExpressiveMediaStyleKit.dp(density, 280f), artView.getHeight());
 
@@ -944,7 +944,7 @@ final class ExpressiveDynamicPageController {
         }
 
         void onBind() {
-            boolean heroFade = MaterialYouConfig.isPlaylistHeroCoverFadeEnabled();
+            boolean heroFade = MaterialYouConfig.isCiderLook() || MaterialYouConfig.isPlaylistHeroCoverFadeEnabled();
             if (fadeOverlay != null) {
                 fadeOverlay.setHeroFadeEnabled(heroFade);
                 fadeOverlay.setStatusBarInsetPx(ExpressiveMediaStyleKit.resolveStatusBarInsetPx(header, density));
@@ -975,7 +975,7 @@ final class ExpressiveDynamicPageController {
             int scrollY = Math.max(0, totalScrollY);
             int range = Math.max(1, heroCoverHeightPx - ExpressiveMediaStyleKit.dp(density, 84f));
             float collapse = ExpressiveMediaStyleKit.clamp01(scrollY / (float) range);
-            if (artView != null && MaterialYouConfig.isPlaylistHeroCoverFadeEnabled()) {
+            if (artView != null && (MaterialYouConfig.isCiderLook() || MaterialYouConfig.isPlaylistHeroCoverFadeEnabled())) {
                 artView.setTranslationY(scrollY * 0.35f);
             }
             if (fadeOverlay != null) {

@@ -664,6 +664,15 @@ final class ExpressiveMyPlaylistsController {
         int surfaceContainerHigh = MaterialYouColorEngine.getSurfaceContainerHigh();
         int surfaceContainer = MaterialYouColorEngine.getSurfaceContainer();
 
+        // Cider look: neutral greys and a white (light mode: black) main button
+        boolean cider = dev.materialtidal.extension.tidal.theme.MaterialYouConfig.isCiderLook();
+        int ciderInk = light ? 0xFF111111 : 0xFFFFFFFF;
+        if (cider) {
+            primaryAccent = ciderInk;
+            onPrimary = light ? 0xFFFFFFFF : 0xFF1D1D1D;
+            onPrimaryContainer = ciderInk;
+        }
+
         if (heroCard != null) {
             int gradStart = light
                     ? primaryContainer
@@ -671,7 +680,7 @@ final class ExpressiveMyPlaylistsController {
             int gradEnd = light
                     ? MaterialYouColorEngine.blendRgb(primaryContainer, primaryAccent, 0.14f)
                     : MaterialYouColorEngine.blendRgb(primaryContainer, surfaceContainer, 0.42f);
-            heroCard.setBackground(ExpressiveCollectionChrome.createExpressiveCardDrawable(
+            heroCard.setBackground(cider ? ExpressiveCollectionChrome.ciderCard(density) : ExpressiveCollectionChrome.createExpressiveCardDrawable(
                     gradStart,
                     gradEnd,
                     dpf(28f),
@@ -684,9 +693,9 @@ final class ExpressiveMyPlaylistsController {
         }
 
         if (heroBadgeView != null) {
-            heroBadgeView.setBackground(ExpressiveCollectionChrome.createShapeBadgeDrawable(
+            heroBadgeView.setBackground(cider ? ExpressiveCollectionChrome.ciderBadge(density) : ExpressiveCollectionChrome.createShapeBadgeDrawable(
                     ExpressiveCoverShapes.SHAPE_CLOVER_4, primaryAccent));
-            heroBadgeView.setImageTintList(ColorStateList.valueOf(onPrimary));
+            heroBadgeView.setImageTintList(ColorStateList.valueOf(cider ? ciderInk : onPrimary));
             heroBadgeView.setTag(MaterialYouColorEngine.TAG_EXPRESSIVE_STYLED, Boolean.TRUE);
         }
         if (heroTitleView != null) {

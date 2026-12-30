@@ -195,6 +195,21 @@ final class ExpressiveCollectionChrome {
         };
     }
 
+    /** Cider's neutral card: one grey, no gradient, no shapes. */
+    static Drawable ciderCard(float density) {
+        android.graphics.drawable.GradientDrawable d = new android.graphics.drawable.GradientDrawable();
+        d.setCornerRadius(22f * density);
+        d.setColor(MaterialYouColorEngine.isLightMode() ? 0xFFF1F1F1 : 0xFF1E1E1E);
+        return d;
+    }
+
+    static Drawable ciderBadge(float density) {
+        android.graphics.drawable.GradientDrawable d = new android.graphics.drawable.GradientDrawable();
+        d.setCornerRadius(12f * density);
+        d.setColor(MaterialYouColorEngine.isLightMode() ? 0xFFDEDEDE : 0xFF333333);
+        return d;
+    }
+
     static Drawable createExpressiveCardDrawable(
             final int startColor,
             final int endColor,
