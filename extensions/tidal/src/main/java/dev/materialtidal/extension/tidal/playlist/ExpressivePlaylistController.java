@@ -572,6 +572,18 @@ final class ExpressivePlaylistController implements ExpressivePlaylistBridge.Acc
         primaryActionRow.setClipChildren(false);
         primaryActionRow.setClipToPadding(false);
 
+        if (cider) {
+            // [shuffle | Play | favourite or edit], joined like on album pages
+            primaryActionRow.setGravity(Gravity.CENTER);
+            if (playButton != null) attachSourceHintOnTap(playButton);
+            if (shuffleButton != null) attachSourceHintOnTap(shuffleButton);
+            for (View btn : new View[]{shuffleButton, playButton, favoriteButton, editButton}) {
+                if (btn != null) {
+                    primaryActionRow.addView(btn, new LinearLayout.LayoutParams(
+                            dp(btn == playButton ? 123f : 60f), dp(52f)));
+                }
+            }
+        } else {
         if (playButton != null) {
             attachSourceHintOnTap(playButton);
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, dp(52f), 1f);
@@ -582,6 +594,7 @@ final class ExpressivePlaylistController implements ExpressivePlaylistBridge.Acc
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, dp(52f), 1f);
             lp.setMarginStart(dp(10f));
             primaryActionRow.addView(shuffleButton, lp);
+        }
         }
 
         LinearLayout.LayoutParams primaryLp = new LinearLayout.LayoutParams(
@@ -600,7 +613,7 @@ final class ExpressivePlaylistController implements ExpressivePlaylistBridge.Acc
 
         View[] secBtns = new View[]{favoriteButton, editButton, downloadButton, privacyButton, shareButton};
         for (View btn : secBtns) {
-            if (btn == null) {
+            if (btn == null || (cider && (btn == favoriteButton || btn == editButton))) {
                 continue;
             }
             btn.setMinimumWidth(0);
@@ -901,6 +914,30 @@ final class ExpressivePlaylistController implements ExpressivePlaylistBridge.Acc
         boolean shuffleVisible = shuffleButton != null && shuffleButton.getVisibility() == View.VISIBLE;
         primaryActionRow.setVisibility((playVisible || shuffleVisible) ? View.VISIBLE : View.GONE);
 
+        if (MaterialYouConfig.isCiderLook()) {
+            List<View> shown = new ArrayList<>();
+            for (int i = 0; i < primaryActionRow.getChildCount(); i++) {
+                View btn = primaryActionRow.getChildAt(i);
+                if (btn.getVisibility() == View.VISIBLE) shown.add(btn);
+            }
+            for (int i = 0; i < shown.size(); i++) {
+                View btn = shown.get(i);
+                boolean main = btn == playButton || (!playVisible && btn == shuffleButton);
+                LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) btn.getLayoutParams();
+                int margin = i == 0 ? 0 : dp(2f);
+                int width = dp(main ? 123f : 60f);
+                if (lp.getMarginStart() != margin || lp.width != width) {
+                    lp.setMarginStart(margin);
+                    lp.width = width;
+                    btn.setLayoutParams(lp);
+                }
+                CiderButtons.style(density, idIcon, idText, btn,
+                        CiderButtons.radii(density, i == 0, i == shown.size() - 1),
+                        main ? 0xFFFFFFFF : CiderButtons.SIDE_BG, main ? 0xFF1D120C : 0xFFFFFFFF, !main);
+            }
+            return;
+        }
+
         if (shuffleButton != null && shuffleButton.getLayoutParams() instanceof LinearLayout.LayoutParams) {
             LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) shuffleButton.getLayoutParams();
             int targetMargin = playVisible ? dp(10f) : 0;
@@ -922,7 +959,9 @@ final class ExpressivePlaylistController implements ExpressivePlaylistBridge.Acc
             secondaryActionRow.setVisibility(View.GONE);
             return;
         }
-        View[] all = new View[]{favoriteButton, editButton, downloadButton, privacyButton, shareButton};
+        View[] all = MaterialYouConfig.isCiderLook()
+                ? new View[]{downloadButton, privacyButton, shareButton}
+                : new View[]{favoriteButton, editButton, downloadButton, privacyButton, shareButton};
         ExpressiveMediaStyleKit.styleConnectedSecondaryBar(
                 secondaryActionRow,
                 all,

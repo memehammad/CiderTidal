@@ -21,6 +21,7 @@ import java.util.WeakHashMap;
 
 import dev.materialtidal.extension.tidal.navbar.ExpressiveCoverPlaybackBus;
 import dev.materialtidal.extension.tidal.navbar.ExpressiveCoverShapeViews;
+import dev.materialtidal.extension.tidal.playlist.CiderButtons;
 import dev.materialtidal.extension.tidal.playlist.ExpressiveMediaStyleKit;
 import dev.materialtidal.extension.tidal.playlist.ExpressiveMediaStyleKit.ExpressivePalette;
 import dev.materialtidal.extension.tidal.playlist.ExpressiveMediaStyleKit.PaletteTransitionController;
@@ -790,11 +791,11 @@ final class ExpressiveAlbumHeaderController implements ExpressivePlaylistBridge.
             float outer = dpf(26f);
             float inner = dpf(8f);
             int dark = 0xFF1D120C;
-            styleCiderButton(secondPlaybackButton, new float[]{outer, outer, inner, inner, inner, inner, outer, outer},
+            CiderButtons.style(density, idIcon, idText, secondPlaybackButton, new float[]{outer, outer, inner, inner, inner, inner, outer, outer},
                     0x2BFFFFFF, 0xFFFFFFFF, true);
-            styleCiderButton(firstPlaybackButton, new float[]{inner, inner, inner, inner, inner, inner, inner, inner},
+            CiderButtons.style(density, idIcon, idText, firstPlaybackButton, new float[]{inner, inner, inner, inner, inner, inner, inner, inner},
                     0xFFFFFFFF, dark, false);
-            styleCiderButton(favoriteButton, new float[]{inner, inner, outer, outer, outer, outer, inner, inner},
+            CiderButtons.style(density, idIcon, idText, favoriteButton, new float[]{inner, inner, outer, outer, outer, outer, inner, inner},
                     0x2BFFFFFF, 0xFFFFFFFF, true);
             if (secondPlaybackButton != null && secondPlaybackButton.getLayoutParams() instanceof LinearLayout.LayoutParams) {
                 LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) secondPlaybackButton.getLayoutParams();
@@ -804,102 +805,6 @@ final class ExpressiveAlbumHeaderController implements ExpressivePlaylistBridge.
                 }
             }
         } catch (Throwable ignored) {
-        }
-    }
-
-    private void styleCiderButton(View btn, float[] radii, int bg, int fg, boolean iconOnly) {
-        if (btn == null) return;
-        android.graphics.drawable.GradientDrawable gd = new android.graphics.drawable.GradientDrawable();
-        gd.setCornerRadii(radii);
-        gd.setColor(bg);
-        btn.setBackground(new android.graphics.drawable.RippleDrawable(
-                android.content.res.ColorStateList.valueOf(0x33FFFFFF), gd, null));
-        btn.setMinimumWidth(0);
-        btn.setMinimumHeight(0);
-        btn.setPadding(dp(8f), 0, dp(8f), 0);
-        tintCiderContent(btn, fg, iconOnly);
-        if (iconOnly) {
-            centerCiderContent(btn);
-            keepIconCentred(btn);
-        }
-    }
-
-    private final java.util.Set<View> centredButtons =
-            java.util.Collections.newSetFromMap(new WeakHashMap<>());
-
-    /** TIDAL pins this icon to the top because a label normally sits below it. */
-    private void keepIconCentred(View btn) {
-        View icon = ExpressiveMediaStyleKit.findView(btn, idIcon);
-        if (icon == null || icon == btn || !centredButtons.add(btn)) return;
-        btn.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
-            float x = 0f, y = 0f;
-            View c = icon;
-            while (c != btn && c.getParent() instanceof View) {
-                x += c.getLeft();
-                y += c.getTop();
-                c = (View) c.getParent();
-            }
-            icon.setTranslationX((btn.getWidth() - icon.getWidth()) * 0.5f - x);
-            icon.setTranslationY((btn.getHeight() - icon.getHeight()) * 0.5f - y);
-        });
-        btn.requestLayout();
-    }
-
-    private void centerCiderContent(View v) {
-        if (v instanceof LinearLayout) {
-            ((LinearLayout) v).setGravity(Gravity.CENTER);
-        } else if (v instanceof android.widget.FrameLayout) {
-            for (int i = 0; i < ((ViewGroup) v).getChildCount(); i++) {
-                View c = ((ViewGroup) v).getChildAt(i);
-                if (c.getLayoutParams() instanceof android.widget.FrameLayout.LayoutParams) {
-                    ((android.widget.FrameLayout.LayoutParams) c.getLayoutParams()).gravity = Gravity.CENTER;
-                }
-            }
-        }
-        if (v instanceof ViewGroup) {
-            ViewGroup g = (ViewGroup) v;
-            for (int i = 0; i < g.getChildCount(); i++) {
-                View c = g.getChildAt(i);
-                if (c.getVisibility() == View.GONE) continue;
-                ViewGroup.LayoutParams lp = c.getLayoutParams();
-                if (lp instanceof ViewGroup.MarginLayoutParams) {
-                    ((ViewGroup.MarginLayoutParams) lp).setMargins(0, 0, 0, 0);
-                }
-                if (lp instanceof LinearLayout.LayoutParams) {
-                    ((LinearLayout.LayoutParams) lp).gravity = Gravity.CENTER;
-                }
-                c.setLayoutParams(lp);
-            }
-        }
-        if (v instanceof TextView) {
-            ((TextView) v).setGravity(Gravity.CENTER);
-        }
-    }
-
-    private void tintCiderContent(View v, int fg, boolean iconOnly) {
-        if (v instanceof TextView) {
-            TextView tv = (TextView) v;
-            tv.setTextColor(fg);
-            tv.setCompoundDrawableTintList(android.content.res.ColorStateList.valueOf(fg));
-            if (iconOnly && tv.getId() == idText) tv.setVisibility(View.GONE);
-        } else if (v instanceof ImageView) {
-            ((ImageView) v).setImageTintList(android.content.res.ColorStateList.valueOf(fg));
-        }
-        if (v instanceof ViewGroup) {
-            ViewGroup g = (ViewGroup) v;
-            if (g instanceof android.view.ViewGroup && g.getBackground() != null && g.getId() != View.NO_ID && g.getChildCount() > 0
-                    && g != v) {
-                g.setBackground(null);
-            }
-            for (int i = 0; i < g.getChildCount(); i++) {
-                View c = g.getChildAt(i);
-                if (c instanceof ViewGroup || c instanceof TextView || c instanceof ImageView) {
-                    if (c.getBackground() != null && !(c instanceof TextView && ((TextView) c).getText().length() > 0)) {
-                        c.setBackground(null);
-                    }
-                    tintCiderContent(c, fg, iconOnly);
-                }
-            }
         }
     }
 
