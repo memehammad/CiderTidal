@@ -5078,7 +5078,7 @@ public final class ExpressivePlayerView extends View {
         boolean fromRight = x < 0f;
         float dist = Math.abs(x);
         // The two pages overlap a little and melt into each other; nothing of that is left at either end
-        float melt = Math.min(120f * density, dist) * Math.min(1f, (w - dist) / (80f * density));
+        float melt = Math.min(120f * density, Math.min(dist, w - dist));
         float at = x == 0f ? 0f : (fromRight ? w - dist - melt : dist + melt - w);
         int layer = canvas.saveLayerAlpha(Math.max(0f, at), 0f, Math.min(w, at + w), h,
                 x == 0f ? Math.round(255f * ciderPageFade) : 255);
