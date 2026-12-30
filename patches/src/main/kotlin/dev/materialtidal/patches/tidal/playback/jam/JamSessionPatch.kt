@@ -80,7 +80,7 @@ val jamSessionPatch = patch(
         key = "jamRouteSwipesToJam",
         default = true,
         title = "Route track swipes to Jam (when guest)",
-        description = "While joined to a MaterialTidal Jam, queue swipe actions add tracks to the host queue.",
+        description = "While joined to a CiderTidal Jam, queue swipe actions add tracks to the host queue.",
         required = true,
     )
 

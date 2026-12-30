@@ -41,7 +41,7 @@ val featureFlagsPatch = patch(
         key = "enableDebugMenu",
         default = true,
         title = "Unlock Debug Menu",
-        description = "Enable TIDAL's hidden Debug Menu, also accessible from MaterialTidal settings.",
+        description = "Enable TIDAL's hidden Debug Menu, also accessible from CiderTidal settings.",
         required = true,
     )
 

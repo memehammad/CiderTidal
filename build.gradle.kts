@@ -9,17 +9,17 @@ tasks.register<Copy>("copyMppToDist") {
     from(layout.projectDirectory.dir("patches/build/libs")) {
         include("patches-${project.version}.mpp")
         exclude("*-sources.*", "*-javadoc.*")
-        rename { "MaterialTidal-patches-${project.version}.mpp" }
+        rename { "CiderTidal-patches-${project.version}.mpp" }
     }
     into(layout.projectDirectory.dir("dist"))
 }
 
 tasks.register<Zip>("packageZip") {
     group = "distribution"
-    description = "Packages the compiled .mpp bundle and README into MaterialTidal-patches.zip"
+    description = "Packages the compiled .mpp bundle and README into CiderTidal-patches.zip"
     dependsOn(":patches:buildAndroid", "copyMppToDist")
 
-    archiveFileName.set("MaterialTidal-patches.zip")
+    archiveFileName.set("CiderTidal-patches.zip")
     destinationDirectory.set(layout.projectDirectory)
 
     from(layout.projectDirectory.dir("patches/build/libs")) {

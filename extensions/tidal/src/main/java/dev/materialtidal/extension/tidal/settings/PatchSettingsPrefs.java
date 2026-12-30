@@ -155,8 +155,10 @@ public final class PatchSettingsPrefs {
     public static final int OPT_CIDER_HOME_TITLES = 109;
     public static final int OPT_CIDER_HOME_ORDER = 110;
     public static final int OPT_CIDER_HOME_CHIPS = 111;
+    /** Rows need a clearly sideways swipe before they move. */
+    public static final int OPT_CIDER_CALM_ROWS = 112;
 
-    public static final int OPT_COUNT = 112;
+    public static final int OPT_COUNT = 113;
 
     private static final int TYPE_NONE = 0;
     private static final int TYPE_BOOL = 1;
@@ -278,6 +280,7 @@ public final class PatchSettingsPrefs {
             "cider_home_titles",
             "cider_home_order",
             "cider_home_chips",
+            "cider_calm_rows",
     };
 
     private static final int[] KEY_TYPES = new int[]{
@@ -393,6 +396,7 @@ public final class PatchSettingsPrefs {
             TYPE_BOOL,   // 109 cider_home_titles
             TYPE_BOOL,   // 110 cider_home_order
             TYPE_BOOL,   // 111 cider_home_chips
+            TYPE_BOOL,   // 112 cider_calm_rows
     };
 
     private static final class OverrideSnapshot {

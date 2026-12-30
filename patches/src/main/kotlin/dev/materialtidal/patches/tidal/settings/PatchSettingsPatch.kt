@@ -34,8 +34,8 @@ import dev.materialtidal.patches.shared.PATCH_SETTINGS_ITEM_ADAPTER_CLASS
 
 @Suppress("unused")
 val patchSettingsPatch = patch(
-    name = "MaterialTidal settings",
-    description = "Adds a MaterialTidal menu to TIDAL's Settings to configure patches live without re-patching.",
+    name = "CiderTidal settings",
+    description = "Adds a CiderTidal menu to TIDAL's Settings to configure patches live without re-patching.",
     default = true,
 ) {
     category("Settings")

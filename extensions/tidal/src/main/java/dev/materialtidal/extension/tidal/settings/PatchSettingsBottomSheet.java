@@ -139,6 +139,7 @@ public final class PatchSettingsBottomSheet {
             PatchSettingsPrefs.OPT_CIDER_HOME_TITLES,
             PatchSettingsPrefs.OPT_CIDER_HOME_ORDER,
             PatchSettingsPrefs.OPT_CIDER_HOME_CHIPS,
+            PatchSettingsPrefs.OPT_CIDER_CALM_ROWS,
     };
     private static final int[] OPT_IDS_PLAYER_NOW = {
             PatchSettingsPrefs.OPT_PLAYER_COLOR_STYLE,
@@ -1334,6 +1335,17 @@ public final class PatchSettingsBottomSheet {
                             : "Shrink the dock and mini player while scrolling down",
                     MaterialYouConfig::isCiderScrollCollapseEnabled,
                     v -> PatchSettingsPrefs.setBoolean(PatchSettingsPrefs.OPT_CIDER_SCROLL_COLLAPSE, v),
+                    RELOAD_NONE,
+                    false,
+                    null
+            ));
+            ciderGroup.add(createToggleRow(
+                    PatchSettingsIcons.ICON_SWIPE,
+                    de ? "Reihen halten still" : "Steady rows",
+                    de ? "Reihen bewegen sich nur bei klar seitlichem Wischen"
+                            : "Rows only move when you clearly swipe sideways",
+                    MaterialYouConfig::isCiderCalmRows,
+                    v -> PatchSettingsPrefs.setBoolean(PatchSettingsPrefs.OPT_CIDER_CALM_ROWS, v),
                     RELOAD_NONE,
                     false,
                     null

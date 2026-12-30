@@ -1,8 +1,8 @@
-# MaterialTidal Patches & Options
+# CiderTidal Patches & Options
 
 [← Back to README](../README.md)
 
-All patch options configured in **Morphe Manager** serve as your initial reset defaults and can also be tweaked live inside **Settings → MaterialTidal** when **In-app patch settings** is enabled. The in-app menu exposes all **96 live options**.
+All patch options configured in **Morphe Manager** serve as your initial reset defaults and can also be tweaked live inside **Settings → CiderTidal** when **In-app patch settings** is enabled. The in-app menu exposes all **113 live options**.
 
 ## Quick Overview
 
@@ -30,6 +30,7 @@ All patch options configured in **Morphe Manager** serve as your initial reset d
 | 20 | [Dynamic smart caching](#20-dynamic-smart-caching) | Performance | On | — |
 | 21 | [In-app patch settings](#21-in-app-patch-settings) | Settings | On | — |
 | 22 | [Developer flags & telemetry blocker](#22-developer-flags--telemetry-blocker) | Settings | On | — |
+| 23 | [Change package and app name](#23-change-package-and-app-name) | Misc | On | — |
 
 ---
 
@@ -195,13 +196,13 @@ Adds Spotify-style **Jam Sessions** supporting both **zero-install Wi-Fi browser
 - `jamHostDisplayName` (*Default Jam display name*, default: `""`) — Shown to guests when hosting or joining; empty falls back to your phone model.
 - `jamAllowGuestPlaybackControl` (*Allow guests to control playback*, default: `true`) — Lets guests play, pause, skip, and jump to tracks.
 - `jamAllowGuestQueueEdit` (*Allow guests to edit any queue item*, default: `true`) — Lets guests remove and reorder tracks in the collective queue.
-- `jamRouteSwipesToJam` (*Route track swipes to Jam (when guest)*, default: `true`) — While joined to another MaterialTidal Jam, queue swipe actions add tracks straight to the host's Jam queue.
+- `jamRouteSwipesToJam` (*Route track swipes to Jam (when guest)*, default: `true`) — While joined to another CiderTidal Jam, queue swipe actions add tracks straight to the host's Jam queue.
 - `jamRelayServerUrl` (*Internet relay URL (optional)*, default: `""`) — Optional `wss://` WebSocket relay URL for App-to-App Jams over the Internet or mobile data; empty uses local Wi-Fi only.
 
 ### 18. Last.fm & ListenBrainz scrobbling
 *(Enabled by default)*
 
-Built-in direct Last.fm and ListenBrainz scrobbling with Now Playing updates and a persistent offline queue (up to 500 tracks) — no external scrobbler app required. Connect accounts in **Settings → MaterialTidal → Scrobbling**; Last.fm credentials are exchanged once for a session key and the password is never stored. Supports custom/self-hosted ListenBrainz servers and manual queue sync.
+Built-in direct Last.fm and ListenBrainz scrobbling with Now Playing updates and a persistent offline queue (up to 500 tracks) — no external scrobbler app required. Connect accounts in **Settings → CiderTidal → Scrobbling**; Last.fm credentials are exchanged once for a session key and the password is never stored. Supports custom/self-hosted ListenBrainz servers and manual queue sync.
 
 - `scrobbleEnabled` (*Enable scrobbling*, default: `true`) — Tracks active playback and submits scrobbles to enabled accounts.
 - `scrobbleNowPlaying` (*Send Now Playing updates*, default: `true`) — Updates your live Now Playing status when a track starts.
@@ -229,12 +230,45 @@ Introduces memory-aware Stale-While-Revalidate (SWR) caching and RAM LRUs for Dy
 - `cacheLyricsDisk` (*Persistent lyrics disk cache*, default: `true`).
 
 ### 21. In-app patch settings
-Adds a **`MaterialTidal`** menu inside TIDAL's main Settings screen so you can toggle and customize installed MaterialTidal patches live without re-patching. Includes **96 live options**, quick controls, organized sub-pages (**Theme & Monet**, **Navigation & Gestures**, **Audio & Playback**, **Jam Session**, **Scrobbling**, **Smart DJ**, **Typography**, **Performance & Caching**, **Developer & Privacy**), and per-page or full reset. Morphe Manager options act as the initial reset defaults.
+Adds a **`CiderTidal`** menu inside TIDAL's main Settings screen so you can toggle and customize installed CiderTidal patches live without re-patching. Includes **113 live options**, quick controls, organized sub-pages (**Cider**, **Theme & Monet**, **Navigation & Gestures**, **Audio & Playback**, **Jam Session**, **Scrobbling**, **Smart DJ**, **Typography**, **Performance & Caching**, **Developer & Privacy**), and per-page or full reset. Morphe Manager options act as the initial reset defaults.
 
 ### 22. Developer flags & telemetry blocker
-Unlocks power-user TIDAL feature flags and blocks Datadog telemetry out of the box. Options can also be toggled live in **Settings → MaterialTidal → Developer & Privacy**, where the Debug Menu and log export can also be launched directly.
+Unlocks power-user TIDAL feature flags and blocks Datadog telemetry out of the box. Options can also be toggled live in **Settings → CiderTidal → Developer & Privacy**, where the Debug Menu and log export can also be launched directly.
 
 - `enableFloatAudioOutput` (*32-bit float audio output*, default: `true`) — Enables `android-player-float-output` for 32-bit floating-point audio output in TIDAL's player.
 - `enableDebugMenu` (*Unlock Debug Menu*, default: `true`) — Enables `debug-menu` (`DebugMenuActivity`).
 - `enableExportLogs` (*Export logs setting*, default: `true`) — Enables `export-logs` in TIDAL's settings.
 - `blockDatadogTelemetry` (*Block Datadog telemetry*, default: `true`) — Disables `mobile-use-datadog` and short-circuits `DatadogInterceptor` / `TracingInterceptor` to reduce battery, data, and network overhead.
+
+### 23. Change package and app name
+Installs the patched app next to the official TIDAL app and next to MaterialTidal.
+
+- `packageName` (*Package name*, default: `"dev.memehammad.cider"`): use `com.aspiro.tidal` to replace the official app instead. Another package name installs as another app with its own login.
+- `appName` (*App name*, default: `"Cider"`): the name under the launcher icon.
+
+---
+
+## Cider settings
+
+These live in **Settings → CiderTidal → Cider** inside the app. They need the patches M3 full player, M3 navbar & mini-player, M3 home screen and M3 albums, artists & library.
+
+| Setting | Default | What it does |
+| :--- | :---: | :--- |
+| Cider player | On | Edge-to-edge artwork, joined buttons, "Playing from" bar, Up next as a sheet. Off brings back MaterialTidal's player, and the Cider pages with it |
+| Backdrop | Artwork bleed | Artwork bleed, blurred artwork or a plain tint |
+| Blur over the cover | 10 % | How far the blur reaches into the cover, 0 to 100 |
+| Artwork behind status bar | Off | Lets the cover run up behind the status bar, like Cider |
+| Show audio quality | On | Quality label below the seekbar |
+| Cider pages | On | Home, albums, artists and library in Cider's style. Off brings back MaterialTidal's pages |
+| Page colours | Black | Cider's black, or Material You colours from the wallpaper |
+| Home: titles on the covers | On | Tall cards for the mixes, recently played as a row |
+| Home: mixes first | On | Mixes, then recently played, then the rest |
+| Home: filter chips | Off | TIDAL's chips at the top of Home |
+| Download, info and share on album pages | Off | The extra button row under the album header |
+| Navigation bar | Pill bar | Pill bar or floating toolbar |
+| Button side | Right | Side of the round button |
+| Adaptive bar colours | Off | Tints the bar with the current cover |
+| Collapse on scroll | On | The bar and mini player shrink while scrolling down |
+| Steady rows | On | Sideways rows only move when the swipe is clearly sideways |
+
+The song waveform for the Cider player is switched separately under **Audio & Playback**.

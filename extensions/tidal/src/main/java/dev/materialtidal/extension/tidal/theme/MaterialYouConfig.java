@@ -459,6 +459,11 @@ public final class MaterialYouConfig {
         return PatchSettingsPrefs.getBoolean(PatchSettingsPrefs.OPT_CIDER_SCROLL_COLLAPSE, true);
     }
 
+    /** Sideways rows leave swipes that are not clearly sideways to the page; works with every look. */
+    public static boolean isCiderCalmRows() {
+        return PatchSettingsPrefs.getBoolean(PatchSettingsPrefs.OPT_CIDER_CALM_ROWS, true);
+    }
+
     public static boolean isCiderShowQualityEnabled() {
         return PatchSettingsPrefs.getBoolean(PatchSettingsPrefs.OPT_CIDER_SHOW_QUALITY, true);
     }

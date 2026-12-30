@@ -1,5 +1,7 @@
 package dev.materialtidal.extension.tidal.gestures;
 
+import dev.materialtidal.extension.tidal.theme.MaterialYouConfig;
+
 /**
  * Decides when a sideways row may take the finger from the page it sits in.
  *
@@ -23,7 +25,8 @@ public final class RowGesture {
     }
 
     private static boolean isRow(Object orientation) {
-        return orientation instanceof Enum && "Horizontal".equals(((Enum<?>) orientation).name());
+        return orientation instanceof Enum && "Horizontal".equals(((Enum<?>) orientation).name())
+                && MaterialYouConfig.isCiderCalmRows();
     }
 
     /** Compose: the distance a detector of this orientation has to see before it takes the finger. */
@@ -44,6 +47,7 @@ public final class RowGesture {
 
     /** RecyclerView: the sideways slop for a finger that has moved this far in total. */
     public static int listSlop(int dx, int dy, int slop) {
+        if (!MaterialYouConfig.isCiderCalmRows()) return slop;
         return isSideways(dx, dy) ? Math.round(slop * ROW_SLOP) : Integer.MAX_VALUE;
     }
 }

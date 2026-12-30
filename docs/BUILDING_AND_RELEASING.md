@@ -1,4 +1,4 @@
-# Building & Releasing MaterialTidal
+# Building & Releasing CiderTidal
 
 [← Back to README](../README.md)
 
@@ -38,8 +38,8 @@ If you have a local `tidal.xapk` (`v2.222.0`) and/or `tidal.apkm` (`v2.220.1`) i
 ```
 
 **Build outputs:**
-- `.mpp` bundle: `dist/MaterialTidal-patches-<version>.mpp` (and `patches/build/libs/patches-<version>.mpp`)
-- Distribution ZIP: `MaterialTidal-patches.zip`
+- `.mpp` bundle: `dist/CiderTidal-patches-<version>.mpp` (and `patches/build/libs/patches-<version>.mpp`)
+- Distribution ZIP: `CiderTidal-patches.zip`
 
 ---
 
@@ -56,7 +56,7 @@ Automated builds and GitHub Releases are driven by [`.github/workflows/release.y
 
 For every release, the workflow:
 1. Compiles and verifies `:patches:buildAndroid` and `:patches:verifyLinnProtocol` on `ubuntu-latest`.
-2. Packages `dist/MaterialTidal-patches-<version>.mpp` and generates `dist/SHA256SUMS.txt`.
+2. Packages `dist/CiderTidal-patches-<version>.mpp` and generates `dist/SHA256SUMS.txt`.
 3. Builds release notes from `inputs.release_notes`, the matching `## [<version>]` section in [`CHANGELOG.md`](../CHANGELOG.md), or GitHub's auto-generated release notes API.
 4. Publishes the GitHub Release with the `.mpp` bundle and `SHA256SUMS.txt` attached.
 5. Updates [`patches-bundle.json`](../patches-bundle.json) and [`patches-list.json`](../patches-list.json) (plus `gradle.properties` if needed) on `main` for stable releases so Morphe Manager detects the update automatically.
