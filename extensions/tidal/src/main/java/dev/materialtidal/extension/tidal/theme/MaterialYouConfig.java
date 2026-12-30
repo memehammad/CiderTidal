@@ -373,6 +373,16 @@ public final class MaterialYouConfig {
         return (v < 0 || v > 2) ? CIDER_BACKDROP_BLEED : v;
     }
 
+    /** Cider styling for album, playlist and other media pages. */
+    public static boolean isCiderPagesEnabled() {
+        return PatchSettingsPrefs.getBoolean(PatchSettingsPrefs.OPT_CIDER_PAGES, true);
+    }
+
+    /** Download / info / share row under Cider album headers (Cider itself hides it). */
+    public static boolean isCiderAlbumActionsEnabled() {
+        return PatchSettingsPrefs.getBoolean(PatchSettingsPrefs.OPT_CIDER_ALBUM_ACTIONS, false);
+    }
+
     public static boolean isCiderShowQualityEnabled() {
         return PatchSettingsPrefs.getBoolean(PatchSettingsPrefs.OPT_CIDER_SHOW_QUALITY, true);
     }

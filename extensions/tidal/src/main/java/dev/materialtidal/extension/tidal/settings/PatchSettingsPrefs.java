@@ -139,8 +139,10 @@ public final class PatchSettingsPrefs {
     public static final int OPT_CIDER_PLAYER = 96;
     public static final int OPT_CIDER_BACKDROP = 97;
     public static final int OPT_CIDER_SHOW_QUALITY = 98;
+    public static final int OPT_CIDER_PAGES = 99;
+    public static final int OPT_CIDER_ALBUM_ACTIONS = 100;
 
-    public static final int OPT_COUNT = 99;
+    public static final int OPT_COUNT = 101;
 
     private static final int TYPE_NONE = 0;
     private static final int TYPE_BOOL = 1;
@@ -249,6 +251,8 @@ public final class PatchSettingsPrefs {
             "cider_player",
             "cider_backdrop",
             "cider_show_quality",
+            "cider_pages",
+            "cider_album_actions",
     };
 
     private static final int[] KEY_TYPES = new int[]{
@@ -351,6 +355,8 @@ public final class PatchSettingsPrefs {
             TYPE_BOOL,   // 96 cider_player
             TYPE_INT,    // 97 cider_backdrop
             TYPE_BOOL,   // 98 cider_show_quality
+            TYPE_BOOL,   // 99 cider_pages
+            TYPE_BOOL,   // 100 cider_album_actions
     };
 
     private static final class OverrideSnapshot {

@@ -126,6 +126,8 @@ public final class PatchSettingsBottomSheet {
             PatchSettingsPrefs.OPT_CIDER_PLAYER,
             PatchSettingsPrefs.OPT_CIDER_BACKDROP,
             PatchSettingsPrefs.OPT_CIDER_SHOW_QUALITY,
+            PatchSettingsPrefs.OPT_CIDER_PAGES,
+            PatchSettingsPrefs.OPT_CIDER_ALBUM_ACTIONS,
             PatchSettingsPrefs.OPT_PLAYER_COLOR_STYLE,
             PatchSettingsPrefs.OPT_PLAYER_COVER_SWIPE,
             PatchSettingsPrefs.OPT_PLAYER_SQUIGGLY_SEEKBAR,
@@ -1160,6 +1162,26 @@ public final class PatchSettingsBottomSheet {
                     de ? "Unter der Fortschrittsleiste" : "Below the seekbar",
                     MaterialYouConfig::isCiderShowQualityEnabled,
                     v -> PatchSettingsPrefs.setBoolean(PatchSettingsPrefs.OPT_CIDER_SHOW_QUALITY, v),
+                    RELOAD_NONE,
+                    false,
+                    null
+            ));
+            ciderGroup.add(createToggleRow(
+                    PatchSettingsIcons.ICON_PALETTE,
+                    de ? "Cider-Albumseiten" : "Cider album pages",
+                    de ? "Zentriertes Cover, verbundene Wiedergabe-Buttons" : "Centred cover, joined Shuffle / Play / + buttons",
+                    MaterialYouConfig::isCiderPagesEnabled,
+                    v -> PatchSettingsPrefs.setBoolean(PatchSettingsPrefs.OPT_CIDER_PAGES, v),
+                    RELOAD_NONE,
+                    false,
+                    null
+            ));
+            ciderGroup.add(createToggleRow(
+                    PatchSettingsIcons.ICON_PALETTE,
+                    de ? "Download, Info, Teilen auf Albumseiten" : "Download, info and share on album pages",
+                    null,
+                    MaterialYouConfig::isCiderAlbumActionsEnabled,
+                    v -> PatchSettingsPrefs.setBoolean(PatchSettingsPrefs.OPT_CIDER_ALBUM_ACTIONS, v),
                     RELOAD_NONE,
                     false,
                     null
