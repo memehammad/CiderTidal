@@ -280,6 +280,11 @@ public final class ExpressiveNavbarView extends View {
         return Math.min(getWidth() - 2f * PILL_MARGIN_DP * density, 520f * density);
     }
 
+    /** Cider's selected tab: grey with a hint of the wallpaper's colour. */
+    private static int ciderSelectedTab() {
+        return MaterialYouColorEngine.blendRgb(0xFF3D3D3D, MaterialYouColorEngine.getPrimaryAccent(), 0.16f);
+    }
+
     private static int ciderDockColor() {
         ExpressiveMiniPlayerView mini = ExpressiveScaffoldBridge.getActiveMiniPlayer();
         if (!MaterialYouConfig.isCiderDockAdaptive() || mini == null || !mini.hasTrack()) {
@@ -316,7 +321,7 @@ public final class ExpressiveNavbarView extends View {
         }
         int bg = ciderDockColor();
         int active = MaterialYouConfig.isCiderDockAdaptive()
-                ? MaterialYouColorEngine.withAlpha(0xFFFFFFFF, 0x30) : 0xFF3D3D3D;
+                ? MaterialYouColorEngine.withAlpha(0xFFFFFFFF, 0x30) : ciderSelectedTab();
         fillPaint.setStyle(Paint.Style.FILL);
         for (int i = 0; i < 2; i++) {
             RectF r = i == 0 ? capsuleRect : searchRect;
@@ -878,7 +883,7 @@ public final class ExpressiveNavbarView extends View {
             capH = ciderH;
             capsuleColor = ciderDockColor();
             activePillColor = MaterialYouConfig.isCiderDockAdaptive()
-                    ? MaterialYouColorEngine.blendRgb(capsuleColor, 0xFFFFFFFF, 0.2f) : 0xFF3D3D3D;
+                    ? MaterialYouColorEngine.blendRgb(capsuleColor, 0xFFFFFFFF, 0.2f) : ciderSelectedTab();
             activeContentColor = 0xFFFFFFFF;
             inactiveContentColor = 0xFFBDBDBD;
             fillPaint.setStyle(Paint.Style.FILL);

@@ -82,6 +82,7 @@ import static dev.materialtidal.extension.tidal.settings.PatchSettingsWidgets.wr
 public final class PatchSettingsBottomSheet {
 
     private static final int PAGE_ROOT = 0;
+    private static final int PAGE_CIDER = 100;
     private static final int PAGE_THEME_COLORS = 101;
     private static final int PAGE_THEME_GLASS = 102;
     private static final int PAGE_PLAYER_NOW = 201;
@@ -122,7 +123,7 @@ public final class PatchSettingsBottomSheet {
             PatchSettingsPrefs.OPT_EXPRESSIVE_GLASS_BLUR,
             PatchSettingsPrefs.OPT_BLUR_INTENSITY,
     };
-    private static final int[] OPT_IDS_PLAYER_NOW = {
+    private static final int[] OPT_IDS_CIDER = {
             PatchSettingsPrefs.OPT_CIDER_PLAYER,
             PatchSettingsPrefs.OPT_CIDER_BACKDROP,
             PatchSettingsPrefs.OPT_CIDER_SHOW_QUALITY,
@@ -138,6 +139,8 @@ public final class PatchSettingsBottomSheet {
             PatchSettingsPrefs.OPT_CIDER_HOME_TITLES,
             PatchSettingsPrefs.OPT_CIDER_HOME_ORDER,
             PatchSettingsPrefs.OPT_CIDER_HOME_CHIPS,
+    };
+    private static final int[] OPT_IDS_PLAYER_NOW = {
             PatchSettingsPrefs.OPT_PLAYER_COLOR_STYLE,
             PatchSettingsPrefs.OPT_PLAYER_COVER_SWIPE,
             PatchSettingsPrefs.OPT_PLAYER_SQUIGGLY_SEEKBAR,
@@ -533,6 +536,9 @@ public final class PatchSettingsBottomSheet {
                 case PAGE_ROOT:
                     populateRootPage();
                     break;
+                case PAGE_CIDER:
+                    populateCiderPage();
+                    break;
                 case PAGE_THEME_COLORS:
                     populateThemeColorsPage();
                     break;
@@ -609,6 +615,18 @@ public final class PatchSettingsBottomSheet {
         // ---- ROOT PAGE (Instagram Settings Style) ----
 
         private void populateRootPage() {
+            if (MaterialYouConfig.isExpressivePlayerPatchInstalled()) {
+                List<View> ciderRow = new ArrayList<>();
+                ciderRow.add(createNavigationRow(
+                        PatchSettingsIcons.ICON_PALETTE,
+                        "Cider",
+                        de ? "Farben, Startseite, Leiste und Player" : "Colours, Home, navigation bar and player",
+                        getSummaryForPage(PAGE_CIDER),
+                        () -> openSubPage(PAGE_CIDER)
+                ));
+                addGroupedSection(ciderRow);
+            }
+
             // 1. Schnellzugriff (direct quick toggles & theme switcher)
             List<View> quickRows = new ArrayList<>();
             if (MaterialYouConfig.isSystemThemeModeEnabled()) {
@@ -1139,8 +1157,7 @@ public final class PatchSettingsBottomSheet {
             contentContainer.addView(childHolder);
         }
 
-        private void populatePlayerNowPage() {
-            addSectionHeader("Cider");
+        private void populateCiderPage() {
             List<View> ciderGroup = new ArrayList<>();
             ciderGroup.add(createToggleRow(
                     PatchSettingsIcons.ICON_PALETTE,
@@ -1321,7 +1338,9 @@ public final class PatchSettingsBottomSheet {
                     null
             ));
             addGroupedSection(ciderGroup);
+        }
 
+        private void populatePlayerNowPage() {
             addSectionHeader(de ? "Darstellung" : "Visuals");
             List<View> lookGroup = new ArrayList<>();
             lookGroup.add(createChoiceRow(
@@ -3745,6 +3764,8 @@ public final class PatchSettingsBottomSheet {
                     return de ? "Design & Monet" : "Theme & Monet";
                 case PAGE_THEME_GLASS:
                     return de ? "Glas & Unschärfe" : "Glass & Blur";
+                case PAGE_CIDER:
+                    return "Cider";
                 case PAGE_PLAYER_NOW:
                     return "Now Playing";
                 case PAGE_PLAYER_WAVEFORM:
@@ -3823,6 +3844,8 @@ public final class PatchSettingsBottomSheet {
                 }
                 case PAGE_THEME_GLASS:
                     return MaterialYouConfig.isExpressiveBlurEnabled() ? (de ? "An" : "On") : (de ? "Aus" : "Off");
+                case PAGE_CIDER:
+                    return MaterialYouConfig.isCiderPlayerEnabled() ? (de ? "An" : "On") : (de ? "Aus" : "Off");
                 case PAGE_PLAYER_NOW: {
                     int s = MaterialYouConfig.getPlayerColorStyle();
                     return s == MaterialYouConfig.PLAYER_STYLE_COVER_PASTEL ? (de ? "Pastell" : "Pastel")
@@ -3922,6 +3945,7 @@ public final class PatchSettingsBottomSheet {
             switch (pageId) {
                 case PAGE_THEME_COLORS: return OPT_IDS_THEME_COLORS;
                 case PAGE_THEME_GLASS: return OPT_IDS_THEME_GLASS;
+                case PAGE_CIDER: return OPT_IDS_CIDER;
                 case PAGE_PLAYER_NOW: return OPT_IDS_PLAYER_NOW;
                 case PAGE_PLAYER_WAVEFORM: return OPT_IDS_PLAYER_WAVEFORM;
                 case PAGE_PLAYER_LYRICS: return OPT_IDS_PLAYER_LYRICS;
@@ -3945,6 +3969,13 @@ public final class PatchSettingsBottomSheet {
 
         private int countModifiedInPage(int pageId) {
             switch (pageId) {
+                case PAGE_CIDER: {
+                    int c = 0;
+                    for (int id : OPT_IDS_CIDER) {
+                        if (PatchSettingsPrefs.hasOverride(id)) c++;
+                    }
+                    return c;
+                }
                 case PAGE_THEME_COLORS: {
                     int c = 0;
                     if (MaterialYouConfig.isSystemThemeModeEnabled()
