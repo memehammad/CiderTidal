@@ -899,7 +899,14 @@ public final class MaterialYouColorEngine {
                     ? blendRgb(0xFF10151C, a2_800, 0.30f)
                     : a2_900Raw;
 
-            if (amoled) {
+            if (!amoled && MaterialYouConfig.isCiderBlack()) {
+                // Cider: black page, neutral grey cards, no wallpaper tint
+                this.surfaceBase = 0xFF000000;
+                this.surfaceLow = 0xFF121212;
+                this.surfaceContainer = 0xFF1E1E1E;
+                this.surfaceContainerHigh = 0xFF2A2A2A;
+                this.surfaceContainerHighest = 0xFF383838;
+            } else if (amoled) {
                 this.surfaceBase = 0xFF000000;
                 this.surfaceLow = liftToMinLuma(blendRgb(0xFF0E1112, a2_800, 0.25f), 16, 0xFF1B2022);
                 this.surfaceContainer = liftToMinLuma(blendRgb(0xFF15191B, a2_800, 0.35f), 24, 0xFF252B2E);
@@ -1431,22 +1438,27 @@ public final class MaterialYouColorEngine {
 
     public static int getHomeShortcutCardBg() {
         PaletteSnapshot snap = snapshot();
+        if (MaterialYouConfig.isCiderLook()) return snap.surfaceContainer;
         return withAlpha(snap.homeShortcutCardBg, snap.isLightMode ? 0xA6 : 0x99);
     }
 
     public static int getHomeVibeSelectedBg() {
+        if (MaterialYouConfig.isCiderLook()) return snapshot().onSurface;
         return snapshot().homeVibeSelectedBg;
     }
 
     public static int getHomeVibeSelectedText() {
+        if (MaterialYouConfig.isCiderLook()) return snapshot().surfaceBase;
         return snapshot().homeVibeSelectedText;
     }
 
     public static int getHomeVibeUnselectedBg() {
+        if (MaterialYouConfig.isCiderLook()) return snapshot().surfaceContainer;
         return snapshot().homeVibeUnselectedBg;
     }
 
     public static int getHomeVibeUnselectedText() {
+        if (MaterialYouConfig.isCiderLook()) return snapshot().onSurface;
         return snapshot().homeVibeUnselectedText;
     }
 
@@ -1484,6 +1496,7 @@ public final class MaterialYouColorEngine {
 
     public static int getHomeViewAllPillBg() {
         PaletteSnapshot snap = snapshot();
+        if (MaterialYouConfig.isCiderLook()) return 0x00000000;
         return MaterialYouConfig.isHomeExpressivePreset()
                 ? snap.secondaryContainer
                 : snap.surfaceContainerHigh;
@@ -1491,6 +1504,7 @@ public final class MaterialYouColorEngine {
 
     public static int getHomeViewAllPillText() {
         PaletteSnapshot snap = snapshot();
+        if (MaterialYouConfig.isCiderLook()) return withAlpha(snap.onSurface, 0x99);
         if (MaterialYouConfig.isHomeExpressivePreset()) {
             return snap.onSecondaryContainer;
         }
@@ -1499,6 +1513,7 @@ public final class MaterialYouColorEngine {
 
     public static int getHomeQuickPlayBg() {
         PaletteSnapshot snap = snapshot();
+        if (MaterialYouConfig.isCiderLook()) return snap.surfaceContainerHigh;
         if (MaterialYouConfig.isHomeExpressivePreset()) {
             return snap.primaryContainer;
         }
@@ -1507,6 +1522,7 @@ public final class MaterialYouColorEngine {
 
     public static int getHomeQuickPlayIconTint() {
         PaletteSnapshot snap = snapshot();
+        if (MaterialYouConfig.isCiderLook()) return snap.onSurface;
         if (MaterialYouConfig.isHomeExpressivePreset()) {
             return snap.onPrimaryContainer;
         }
@@ -1517,6 +1533,7 @@ public final class MaterialYouColorEngine {
 
     public static int getHomeCardBorder() {
         PaletteSnapshot snap = snapshot();
+        if (MaterialYouConfig.isCiderLook()) return withAlpha(snap.onSurface, 0x24);
         return withAlpha(snap.outlineVariant, snap.isLightMode ? 0x8F : 0x7A);
     }
 

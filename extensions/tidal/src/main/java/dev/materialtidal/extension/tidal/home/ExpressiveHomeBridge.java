@@ -128,6 +128,9 @@ public final class ExpressiveHomeBridge {
             return 8f;
         }
         float configured = MaterialYouConfig.getHomeShortcutCornerRadiusDp();
+        if (MaterialYouConfig.isCiderLook()) {
+            return configured;
+        }
         return MaterialYouConfig.isHomeExpressivePreset()
                 ? Math.max(22f, configured)
                 : Math.max(16f, configured);
@@ -153,7 +156,8 @@ public final class ExpressiveHomeBridge {
     }
 
     public static float resolveShortcutGridGapDp(float originalDp) {
-        return MaterialYouConfig.isExpressiveHomeEnabled() ? 4f : originalDp;
+        return !MaterialYouConfig.isExpressiveHomeEnabled() ? originalDp
+                : MaterialYouConfig.isCiderLook() ? 3f : 4f;
     }
 
     public static long getShortcutCardBgCompose() {
@@ -305,6 +309,9 @@ public final class ExpressiveHomeBridge {
             return 16f;
         }
         float base = MaterialYouConfig.getHomeCoverCornerRadiusDp();
+        if (MaterialYouConfig.isCiderLook()) {
+            return base;
+        }
         return MaterialYouConfig.isHomeExpressivePreset()
                 ? Math.max(24f, base + 6f)
                 : Math.max(18f, base + 2f);
@@ -314,12 +321,18 @@ public final class ExpressiveHomeBridge {
         if (!MaterialYouConfig.isExpressiveHomeEnabled()) {
             return 236f;
         }
+        if (MaterialYouConfig.isCiderLook()) {
+            return 204f; // Cider's Top Picks cards
+        }
         return MaterialYouConfig.isHomeExpressivePreset() ? 248f : 236f;
     }
 
     public static float getMixCardHeightDp() {
         if (!MaterialYouConfig.isExpressiveHomeEnabled()) {
             return 328f;
+        }
+        if (MaterialYouConfig.isCiderLook()) {
+            return 272f;
         }
         return MaterialYouConfig.isHomeExpressivePreset() ? 332f : 324f;
     }
@@ -345,6 +358,9 @@ public final class ExpressiveHomeBridge {
     public static float getVibeChipCornerRadiusDp(boolean isSelected) {
         if (!MaterialYouConfig.isExpressiveHomeEnabled()) {
             return 68f;
+        }
+        if (MaterialYouConfig.isCiderLook()) {
+            return 24f;
         }
         if (isSelected) {
             return 24f;

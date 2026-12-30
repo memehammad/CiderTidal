@@ -147,8 +147,9 @@ public final class PatchSettingsPrefs {
 
     /** Song waveform instead of Cider's wave; separate from the classic player's switch. */
     public static final int OPT_CIDER_WAVEFORM = 103;
+    public static final int OPT_CIDER_COLORS = 104;
 
-    public static final int OPT_COUNT = 104;
+    public static final int OPT_COUNT = 105;
 
     private static final int TYPE_NONE = 0;
     private static final int TYPE_BOOL = 1;
@@ -262,6 +263,7 @@ public final class PatchSettingsPrefs {
             "cider_art_under_status",
             "cider_scroll_collapse",
             "cider_song_waveform",
+            "cider_colors",
     };
 
     private static final int[] KEY_TYPES = new int[]{
@@ -369,6 +371,7 @@ public final class PatchSettingsPrefs {
             TYPE_BOOL,   // 101 cider_art_under_status
             TYPE_BOOL,   // 102 cider_scroll_collapse
             TYPE_BOOL,   // 103 cider_song_waveform
+            TYPE_INT,    // 104 cider_colors
     };
 
     private static final class OverrideSnapshot {

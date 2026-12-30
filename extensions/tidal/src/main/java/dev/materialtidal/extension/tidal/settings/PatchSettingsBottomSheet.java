@@ -127,6 +127,7 @@ public final class PatchSettingsBottomSheet {
             PatchSettingsPrefs.OPT_CIDER_BACKDROP,
             PatchSettingsPrefs.OPT_CIDER_SHOW_QUALITY,
             PatchSettingsPrefs.OPT_CIDER_PAGES,
+            PatchSettingsPrefs.OPT_CIDER_COLORS,
             PatchSettingsPrefs.OPT_CIDER_ALBUM_ACTIONS,
             PatchSettingsPrefs.OPT_CIDER_ART_UNDER_STATUS,
             PatchSettingsPrefs.OPT_CIDER_SCROLL_COLLAPSE,
@@ -1182,13 +1183,26 @@ public final class PatchSettingsBottomSheet {
             ));
             ciderGroup.add(createToggleRow(
                     PatchSettingsIcons.ICON_PALETTE,
-                    de ? "Cider-Albumseiten" : "Cider album pages",
-                    de ? "Zentriertes Cover, verbundene Wiedergabe-Buttons" : "Centred cover, joined Shuffle / Play / + buttons",
+                    de ? "Cider-Seiten" : "Cider pages",
+                    de ? "Startseite, Alben, Künstler und Sammlung im Cider-Stil" : "Home, albums, artists and library in Cider's style",
                     MaterialYouConfig::isCiderPagesEnabled,
                     v -> PatchSettingsPrefs.setBoolean(PatchSettingsPrefs.OPT_CIDER_PAGES, v),
                     RELOAD_NONE,
                     false,
                     null
+            ));
+            ciderGroup.add(createChoiceRow(
+                    PatchSettingsIcons.ICON_PALETTE,
+                    de ? "Seitenfarben" : "Page colours",
+                    null,
+                    new Choice[]{
+                            new Choice(MaterialYouConfig.CIDER_COLORS_BLACK, de ? "Schwarz (Cider)" : "Black (Cider)"),
+                            new Choice(MaterialYouConfig.CIDER_COLORS_MATERIAL_YOU, "Material You"),
+                    },
+                    MaterialYouConfig::getCiderColors,
+                    v -> PatchSettingsPrefs.setInt(PatchSettingsPrefs.OPT_CIDER_COLORS, v),
+                    RELOAD_ACTIVITY,
+                    false
             ));
             ciderGroup.add(createToggleRow(
                     PatchSettingsIcons.ICON_PALETTE,

@@ -220,6 +220,7 @@ public final class MaterialYouConfig {
     }
 
     public static boolean defaultExpressiveCoverShapesEnabled() {
+        if (isCiderLook()) return false; // Cider only uses rounded squares
         return true;
     }
 
@@ -374,6 +375,23 @@ public final class MaterialYouConfig {
     }
 
     /** Cider styling for album, playlist and other media pages. */
+    public static final int CIDER_COLORS_BLACK = 0;
+    public static final int CIDER_COLORS_MATERIAL_YOU = 1;
+
+    /** Page background: Cider's neutral black, or the colours of the wallpaper. */
+    public static int getCiderColors() {
+        return PatchSettingsPrefs.getInt(PatchSettingsPrefs.OPT_CIDER_COLORS, CIDER_COLORS_BLACK);
+    }
+
+    /** Pages (home, album, artist, library) follow Cider instead of the Expressive presets. */
+    public static boolean isCiderLook() {
+        return isCiderPlayerEnabled() && isCiderPagesEnabled();
+    }
+
+    public static boolean isCiderBlack() {
+        return isCiderLook() && getCiderColors() == CIDER_COLORS_BLACK;
+    }
+
     public static boolean isCiderPagesEnabled() {
         return PatchSettingsPrefs.getBoolean(PatchSettingsPrefs.OPT_CIDER_PAGES, true);
     }
@@ -530,7 +548,7 @@ public final class MaterialYouConfig {
     }
 
     public static boolean isHomeExpressivePreset() {
-        return getHomeStylePreset() == HOME_STYLE_EXPRESSIVE;
+        return !isCiderLook() && getHomeStylePreset() == HOME_STYLE_EXPRESSIVE;
     }
 
     public static int defaultHomeHeaderStyle() {
@@ -562,6 +580,9 @@ public final class MaterialYouConfig {
             return HOME_GLOW_OFF;
         }
         int raw = getHomeAmbientGlow();
+        if (raw == HOME_GLOW_AUTO && isCiderLook()) {
+            return HOME_GLOW_OFF;
+        }
         if (raw == HOME_GLOW_AUTO) {
             return isHomeExpressivePreset() ? HOME_GLOW_MONET : HOME_GLOW_SUBTLE;
         }
@@ -578,6 +599,9 @@ public final class MaterialYouConfig {
 
     public static int getEffectiveHomeArtistShape() {
         int raw = getHomeArtistShape();
+        if (raw == HOME_ARTIST_SHAPE_AUTO && isCiderLook()) {
+            return HOME_ARTIST_SHAPE_CIRCLE_PLAIN;
+        }
         if (raw == HOME_ARTIST_SHAPE_AUTO) {
             return isHomeExpressivePreset() ? HOME_ARTIST_SHAPE_ORGANIC : HOME_ARTIST_SHAPE_CIRCLE_RING;
         }
@@ -585,7 +609,7 @@ public final class MaterialYouConfig {
     }
 
     public static int defaultHomeCoverCornerRadiusInt() {
-        return 20;
+        return isCiderLook() ? 14 : 20;
     }
 
     public static int getHomeCoverCornerRadiusInt() {
@@ -597,7 +621,7 @@ public final class MaterialYouConfig {
     }
 
     public static int defaultHomeShortcutCornerRadiusInt() {
-        return 20;
+        return isCiderLook() ? 14 : 20;
     }
 
     public static int getHomeShortcutCornerRadiusInt() {
