@@ -134,6 +134,7 @@ public final class PatchSettingsBottomSheet {
             PatchSettingsPrefs.OPT_CIDER_DOCK_STYLE,
             PatchSettingsPrefs.OPT_CIDER_DOCK_SIDE,
             PatchSettingsPrefs.OPT_CIDER_DOCK_ADAPTIVE,
+            PatchSettingsPrefs.OPT_CIDER_COVER_FADE,
             PatchSettingsPrefs.OPT_PLAYER_COLOR_STYLE,
             PatchSettingsPrefs.OPT_PLAYER_COVER_SWIPE,
             PatchSettingsPrefs.OPT_PLAYER_SQUIGGLY_SEEKBAR,
@@ -1162,6 +1163,16 @@ public final class PatchSettingsBottomSheet {
                     v -> PatchSettingsPrefs.setInt(PatchSettingsPrefs.OPT_CIDER_BACKDROP, v),
                     RELOAD_NONE,
                     false
+            ));
+            ciderGroup.add(createSliderRow(
+                    PatchSettingsIcons.ICON_SLIDER,
+                    de ? "Unschärfe auf dem Cover" : "Blur over the cover",
+                    0,
+                    100,
+                    5,
+                    "%",
+                    MaterialYouConfig::getCiderCoverFade,
+                    v -> PatchSettingsPrefs.setInt(PatchSettingsPrefs.OPT_CIDER_COVER_FADE, v)
             ));
             ciderGroup.add(createToggleRow(
                     PatchSettingsIcons.ICON_PALETTE,

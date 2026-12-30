@@ -406,6 +406,14 @@ public final class MaterialYouConfig {
         return PatchSettingsPrefs.getBoolean(PatchSettingsPrefs.OPT_CIDER_ART_UNDER_STATUS, false);
     }
 
+    public static final int CIDER_COVER_FADE_DEFAULT = 10;
+
+    /** How far the blur reaches into the player's cover, 0 (cover fully clear) to 100. */
+    public static int getCiderCoverFade() {
+        return Math.max(0, Math.min(100, PatchSettingsPrefs.getInt(
+                PatchSettingsPrefs.OPT_CIDER_COVER_FADE, CIDER_COVER_FADE_DEFAULT)));
+    }
+
     public static final int CIDER_DOCK_FLOATING = 0;
     public static final int CIDER_DOCK_PILL_BAR = 1;
     public static final int CIDER_SIDE_RIGHT = 0;
