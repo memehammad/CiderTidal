@@ -101,7 +101,8 @@ final class ExpressiveDynamicPageController {
         if (prev != null) {
             prev.onDestroy();
         }
-        ExpressiveDynamicPageController controller = new ExpressiveDynamicPageController(rootView);
+        ExpressiveDynamicPageController controller = new ExpressiveDynamicPageController(
+                rootView, dev.materialtidal.extension.tidal.playlist.CiderTapColor.pageKey(fragment));
         BY_FRAGMENT.put(fragment, controller);
     }
 
@@ -153,11 +154,19 @@ final class ExpressiveDynamicPageController {
         }
     }
 
-    private ExpressiveDynamicPageController(View rootView) {
+    private final String pageKey;
+    private final dev.materialtidal.extension.tidal.playlist.CiderPageTop pageTop =
+            new dev.materialtidal.extension.tidal.playlist.CiderPageTop();
+
+    private ExpressiveDynamicPageController(View rootView, String pageKey) {
         this.rootView = rootView;
+        this.pageKey = pageKey;
         this.context = rootView.getContext();
         this.density = context.getResources().getDisplayMetrics().density;
-        this.palette = ExpressiveMediaStyleKit.buildMonetPalette();
+        int start = dev.materialtidal.extension.tidal.playlist.CiderTapColor.startAccent(pageKey);
+        this.palette = start != 0
+                ? ExpressiveMediaStyleKit.ciderPageOf(start)
+                : ExpressiveMediaStyleKit.buildMonetPalette();
         this.activeHeaderPalette = this.palette;
 
         idArtwork = ExpressiveMediaStyleKit.getId(context, "artwork");
@@ -263,6 +272,26 @@ final class ExpressiveDynamicPageController {
             });
         }
 
+        if (recyclerView != null && MaterialYouConfig.isCiderLook()) {
+            // TIDAL fills a row again when its song starts or stops; put our look back before it is seen
+            final RecyclerView rows = recyclerView;
+            rows.getViewTreeObserver().addOnPreDrawListener(new android.view.ViewTreeObserver.OnPreDrawListener() {
+                @Override
+                public boolean onPreDraw() {
+                    if (destroyed) {
+                        if (rows.getViewTreeObserver().isAlive()) {
+                            rows.getViewTreeObserver().removeOnPreDrawListener(this);
+                        }
+                        return true;
+                    }
+                    if (ciderAlbum()) {
+                        keepCiderRows(rows);
+                    }
+                    return true;
+                }
+            });
+        }
+
         applyToolbarDefaults();
         if (toolbar != null) {
             if (isFadingToolbar) {
@@ -338,9 +367,7 @@ final class ExpressiveDynamicPageController {
         ExpressivePalette cur = currentPalette();
         if (isFadingToolbar) {
             ExpressiveMediaStyleKit.styleToolbarChrome(toolbar, toolbarScrims, lastCollapseFraction, cur, density);
-            ExpressiveMediaStyleKit.applyCollapsingToolbarVisuals(
-                    toolbar, toolbarBgDrawable, toolbarBlurView, toolbarScrims,
-                    null, lastCollapseFraction, cur, density);
+            applyToolbarVisuals(lastCollapseFraction, cur);
         } else {
             ExpressiveMediaStyleKit.tintToolbarMenuAndNav(toolbar, cur.onSurface);
             for (int i = 0; i < toolbar.getChildCount(); i++) {
@@ -353,6 +380,28 @@ final class ExpressiveDynamicPageController {
                 }
             }
         }
+    }
+
+    private void applyToolbarVisuals(float collapse, ExpressivePalette cur) {
+        ExpressiveMediaStyleKit.applyCollapsingToolbarVisuals(
+                toolbar, toolbarBgDrawable, toolbarBlurView, toolbarScrims,
+                null, collapse, cur, density);
+        if (!MaterialYouConfig.isCiderLook() || !(rootView instanceof ViewGroup)) {
+            return;
+        }
+        ExpressiveAlbumHeaderController album = albumHeaderRef != null ? albumHeaderRef.get() : null;
+        ExpressiveArtistHeaderController artist = artistHeaderRef != null ? artistHeaderRef.get() : null;
+        View title = album != null ? album.getTitleView() : (artist != null ? artist.getTitleView() : null);
+        if (title == null) {
+            return;
+        }
+        if (toolbarBlurView != null) {
+            toolbarBlurView.updateAppearance(0f, cur.surfaceBase);
+        }
+        View first = recyclerView != null && recyclerView.getChildCount() > 0 ? recyclerView.getChildAt(0) : null;
+        boolean scrolled = first != null && recyclerView.getChildAdapterPosition(first) > 0;
+        pageTop.update((ViewGroup) rootView, toolbar, null, toolbarBgDrawable, title, scrolled,
+                cur.surfaceBase, cur.onSurface, density);
     }
 
     private void onToolbarCollapseUpdated(float incomingAlphaFraction) {
@@ -371,9 +420,7 @@ final class ExpressiveDynamicPageController {
         }
         this.lastCollapseFraction = collapse;
         ExpressivePalette cur = currentPalette();
-        ExpressiveMediaStyleKit.applyCollapsingToolbarVisuals(
-                toolbar, toolbarBgDrawable, toolbarBlurView, toolbarScrims,
-                null, collapse, cur, density);
+        applyToolbarVisuals(collapse, cur);
         if (toolbarScrims.isEmpty()) {
             ExpressiveMediaStyleKit.styleToolbarChrome(toolbar, toolbarScrims, collapse, cur, density);
         }
@@ -405,6 +452,10 @@ final class ExpressiveDynamicPageController {
             return;
         }
         this.activeHeaderPalette = headerPalette;
+        ExpressiveAlbumHeaderController colored = albumHeaderRef != null ? albumHeaderRef.get() : null;
+        if (colored != null) {
+            dev.materialtidal.extension.tidal.playlist.CiderTapColor.remember(pageKey, colored.getCiderAccent());
+        }
         rootView.setBackgroundColor(headerPalette.surfaceBase);
         if (recyclerView != null) {
             recyclerView.setBackgroundColor(headerPalette.surfaceBase);
@@ -526,6 +577,28 @@ final class ExpressiveDynamicPageController {
         return a != null && a.isCiderStyle();
     }
 
+    private final WeakHashMap<View, android.graphics.drawable.Drawable> ciderCards = new WeakHashMap<>();
+    private final WeakHashMap<View, Integer> ciderRowPos = new WeakHashMap<>();
+
+    private void keepCiderRows(RecyclerView rows) {
+        int tone = ExpressiveMediaStyleKit.ciderPlayingTone(currentPalette().surfaceBase);
+        for (int i = 0; i < rows.getChildCount(); i++) {
+            View row = rows.getChildAt(i);
+            android.graphics.drawable.Drawable card = ciderCards.get(row);
+            if (card == null && ExpressiveMediaStyleKit.findView(row, idOptions) == null) {
+                continue;
+            }
+            Integer was = ciderRowPos.get(row);
+            int pos = rows.getChildAdapterPosition(row);
+            View title = ExpressiveMediaStyleKit.findView(row, idTitle);
+            int c = title instanceof TextView ? ((TextView) title).getCurrentTextColor() : 0xFFFFFFFF;
+            if (card == null || row.getBackground() != card || (pos >= 0 && (was == null || was != pos))
+                    || (c != 0xFFFFFFFF && c != tone)) {
+                styleCiderTrackRow(row);
+            }
+        }
+    }
+
     /** Cider album rows: no card, number dimmed, title white, artist only when it differs. */
     private void styleCiderTrackRow(View row) {
         ExpressiveAlbumHeaderController a = albumHeaderRef != null ? albumHeaderRef.get() : null;
@@ -543,7 +616,10 @@ final class ExpressiveDynamicPageController {
         GradientDrawable card = new GradientDrawable();
         card.setCornerRadii(radii);
         card.setColor(0x14FFFFFF);
-        row.setBackground(new android.graphics.drawable.InsetDrawable(card, side, 0, side, 0));
+        android.graphics.drawable.Drawable shown = new android.graphics.drawable.InsetDrawable(card, side, 0, side, 0);
+        row.setBackground(shown);
+        ciderCards.put(row, shown);
+        ciderRowPos.put(row, pos);
         GradientDrawable mask = new GradientDrawable();
         mask.setCornerRadii(radii);
         mask.setColor(0xFFFFFFFF);
@@ -611,7 +687,8 @@ final class ExpressiveDynamicPageController {
                 // keep TIDAL's highlight for the playing track, otherwise white
                 float[] hsv = new float[3];
                 android.graphics.Color.colorToHSV(c, hsv);
-                if (hsv[1] < 0.25f) tv.setTextColor(0xFFFFFFFF);
+                tv.setTextColor(hsv[1] < 0.25f ? 0xFFFFFFFF
+                        : ExpressiveMediaStyleKit.ciderPlayingTone(currentPalette().surfaceBase));
             } else if (id == idArtistName) {
                 String t = tv.getText() != null ? tv.getText().toString().trim() : "";
                 boolean same = !albumArtist.isEmpty() && t.equalsIgnoreCase(albumArtist);
@@ -847,7 +924,8 @@ final class ExpressiveDynamicPageController {
         boolean mixDestroyed;
 
         MixHeaderController(View header) {
-            if (MaterialYouConfig.isCiderLook()) paletteCtrl.useCiderPage();
+            if (MaterialYouConfig.isCiderLook()) paletteCtrl.startCiderPage(
+                    dev.materialtidal.extension.tidal.playlist.CiderTapColor.startAccent(pageKey));
             this.header = header;
             bind();
             setupOverlay();

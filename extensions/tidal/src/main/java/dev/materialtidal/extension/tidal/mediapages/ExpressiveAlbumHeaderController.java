@@ -122,7 +122,8 @@ final class ExpressiveAlbumHeaderController implements ExpressivePlaylistBridge.
     }
 
     private ExpressiveAlbumHeaderController(View itemView) {
-        if (cider()) paletteCtrl.useCiderPage();
+        if (cider()) paletteCtrl.startCiderPage(
+                dev.materialtidal.extension.tidal.playlist.CiderTapColor.startAccent(null));
         this.itemView = itemView;
         this.context = itemView.getContext();
         this.density = context.getResources().getDisplayMetrics().density;
@@ -614,6 +615,15 @@ final class ExpressiveAlbumHeaderController implements ExpressivePlaylistBridge.
             });
         }
 
+        if (cider() && extraIconContainer != null && extraIconContainer.getLayerType() != View.LAYER_TYPE_HARDWARE) {
+            // TIDAL's teal quality badge in the page's own tones
+            android.graphics.ColorMatrix grey = new android.graphics.ColorMatrix();
+            grey.setSaturation(0f);
+            android.graphics.Paint paint = new android.graphics.Paint();
+            paint.setColorFilter(new android.graphics.ColorMatrixColorFilter(grey));
+            extraIconContainer.setLayerType(View.LAYER_TYPE_HARDWARE, paint);
+        }
+
         if (metadataRow != null) {
             boolean hasYear = releaseYearView != null && releaseYearView.getVisibility() == View.VISIBLE
                     && !TextUtils.isEmpty(releaseYearView.getText());
@@ -673,7 +683,7 @@ final class ExpressiveAlbumHeaderController implements ExpressivePlaylistBridge.
     @Override
     public int getPrimaryAccent() {
         // On a Cider page white is the text colour, so the playing track gets a tint of the cover
-        if (cider()) return MaterialYouColorEngine.blendRgb(activePalette.surfaceBase, 0xFFFFFFFF, 0.72f);
+        if (cider()) return ExpressiveMediaStyleKit.ciderPlayingTone(activePalette.surfaceBase);
         return activePalette.primaryAccent;
     }
 
@@ -725,6 +735,14 @@ final class ExpressiveAlbumHeaderController implements ExpressivePlaylistBridge.
         if (cider()) {
             styleCiderButtons();
         }
+    }
+
+    View getTitleView() {
+        return titleView;
+    }
+
+    int getCiderAccent() {
+        return paletteCtrl.getCiderAccent();
     }
 
     String getArtistText() {

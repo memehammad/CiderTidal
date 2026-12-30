@@ -3790,6 +3790,10 @@ public final class MaterialYouColorEngine {
                 }
                 try {
                     Window window = windowRef.get();
+                    if (window != null && action == MotionEvent.ACTION_DOWN) {
+                        dev.materialtidal.extension.tidal.playlist.CiderTapColor
+                                .onDown(window, event.getX(), event.getY());
+                    }
                     if (window != null) {
                         dev.materialtidal.extension.tidal.navbar.CiderDockCollapse
                                 .onWindowTouch(window.peekDecorView(), event);

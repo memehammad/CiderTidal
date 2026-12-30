@@ -140,7 +140,7 @@ final class ExpressivePlaylistController implements ExpressivePlaylistBridge.Acc
     private final PaletteTransitionController paletteCtrl = new PaletteTransitionController(this::syncAllColors);
 
     {
-        if (MaterialYouConfig.isCiderLook()) paletteCtrl.useCiderPage();
+        if (MaterialYouConfig.isCiderLook()) paletteCtrl.startCiderPage(CiderTapColor.startAccent(null));
     }
 
     private final ExpressivePalette activePalette = paletteCtrl.active;
@@ -771,6 +771,8 @@ final class ExpressivePlaylistController implements ExpressivePlaylistBridge.Acc
         return MaterialYouConfig.isPlaylistHeroCoverFadeEnabled();
     }
 
+    private final CiderPageTop pageTop = new CiderPageTop();
+
     boolean onOffsetChanged(View toolbarTitleView, View appBar, int verticalOffset) {
         if (destroyed || !MaterialYouConfig.isExpressivePlaylistEnabled()) {
             return false;
@@ -797,6 +799,15 @@ final class ExpressivePlaylistController implements ExpressivePlaylistBridge.Acc
                 activePalette,
                 density
         );
+        if (MaterialYouConfig.isCiderLook() && toolbarBgDrawable != null && appBar != null
+                && appBar.getParent() instanceof ViewGroup) {
+            if (toolbarBlurView != null) {
+                toolbarBlurView.updateAppearance(0f, activePalette.surfaceBase);
+            }
+            pageTop.update((ViewGroup) appBar.getParent(), toolbar, toolbarTitleView, toolbarBgDrawable,
+                    titleView, -verticalOffset > heroCoverHeightPx, activePalette.surfaceBase,
+                    activePalette.onSurface, density);
+        }
         return true;
     }
 

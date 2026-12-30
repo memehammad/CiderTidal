@@ -250,6 +250,9 @@ public final class ExpressiveMiniPlayerView extends View {
             boolean newCanSkipNext,
             boolean newExplicit
     ) {
+        if (holdForCover(newHasMedia, newTitle, newArtist, newCoverId, newPlayState, newCanSkipNext, newExplicit)) {
+            return;
+        }
         boolean wasVisible = this.hasMedia;
         this.hasMedia = newHasMedia;
         if (!newHasMedia) {
@@ -323,6 +326,46 @@ public final class ExpressiveMiniPlayerView extends View {
         invalidate();
     }
 
+    // ---- A new song waits for its cover, so title, cover and colours change in one go ----
+
+    private static final long HOLD_MS = 900L;
+    private String heldCover;
+    private Runnable heldUpdate;
+    private String gaveUpOn;
+    private final Runnable holdTimeout = () -> {
+        gaveUpOn = heldCover;
+        releaseHeld();
+    };
+
+    private boolean holdForCover(boolean media, String t, String a, String cover, String state,
+            boolean canSkip, boolean explicit) {
+        if (!media || !hasMedia || cover == null || cover.isEmpty() || cover.equals(coverId)
+                || currentBitmap == null || cover.equals(gaveUpOn) || ART_CACHE.get(cover) != null) {
+            heldCover = null;
+            heldUpdate = null;
+            removeCallbacks(holdTimeout);
+            return false;
+        }
+        heldUpdate = () -> updateState(true, t, a, cover, state, canSkip, explicit);
+        if (!cover.equals(heldCover)) {
+            heldCover = cover;
+            removeCallbacks(holdTimeout);
+            postDelayed(holdTimeout, HOLD_MS);
+            loadArtworkAsync(cover);
+        }
+        return true;
+    }
+
+    private void releaseHeld() {
+        Runnable update = heldUpdate;
+        heldCover = null;
+        heldUpdate = null;
+        removeCallbacks(holdTimeout);
+        if (update != null) {
+            update.run();
+        }
+    }
+
     public static Bitmap getCachedArtwork(String resourceId) {
         if (resourceId == null || resourceId.isEmpty()) {
             return null;
@@ -374,7 +417,9 @@ public final class ExpressiveMiniPlayerView extends View {
                 final CachedArt entry = new CachedArt(loaded, accent, hasAccent);
                 ART_CACHE.put(requestedId, entry);
                 MAIN_HANDLER.post(() -> {
-                    if (requestedId.equals(ExpressiveMiniPlayerView.this.coverId)) {
+                    if (requestedId.equals(heldCover)) {
+                        releaseHeld();
+                    } else if (requestedId.equals(ExpressiveMiniPlayerView.this.coverId)) {
                         applyNewArt(entry);
                     }
                 });
@@ -584,7 +629,8 @@ public final class ExpressiveMiniPlayerView extends View {
         if (artFadeAlpha < 1f) {
             float artDur = !ValueAnimator.areAnimatorsEnabled()
                     ? 0.14f
-                    : ((previousBitmap != null) ? 0.52f : 0.22f);
+                    : ((previousBitmap != null)
+                            ? (MaterialYouConfig.isCiderPlayerEnabled() ? 0.32f : 0.52f) : 0.22f);
             artFadeAlpha = Math.min(1f, artFadeAlpha + dt / artDur);
             if (artFadeAlpha >= 1f) {
                 previousBitmap = null;

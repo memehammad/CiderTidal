@@ -116,6 +116,10 @@ final class ExpressiveArtistHeaderController {
 
     private java.lang.ref.WeakReference<ExpressiveDynamicPageController> pageControllerRef;
 
+    View getTitleView() {
+        return artistNameView;
+    }
+
     void setPageController(ExpressiveDynamicPageController page) {
         boolean known = pageControllerRef != null && pageControllerRef.get() == page;
         pageControllerRef = new java.lang.ref.WeakReference<>(page);
@@ -133,7 +137,8 @@ final class ExpressiveArtistHeaderController {
     }
 
     private ExpressiveArtistHeaderController(View itemView) {
-        if (MaterialYouConfig.isCiderLook()) paletteCtrl.useCiderPage();
+        if (MaterialYouConfig.isCiderLook()) paletteCtrl.startCiderPage(
+                dev.materialtidal.extension.tidal.playlist.CiderTapColor.startAccent(null));
         this.itemView = itemView;
         this.context = itemView.getContext();
         this.density = context.getResources().getDisplayMetrics().density;

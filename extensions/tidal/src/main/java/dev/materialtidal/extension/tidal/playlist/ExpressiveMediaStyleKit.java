@@ -194,6 +194,11 @@ public final class ExpressiveMediaStyleKit {
 
         private int lastCiderAccent;
 
+        /** The cover's colour as it was found, 0 while it is not known yet. */
+        public int getCiderAccent() {
+            return lastCiderAccent;
+        }
+
         private void snapTo(ExpressivePalette next) {
             firstApplied = true;
             copyPalette(next, active);
@@ -518,6 +523,25 @@ public final class ExpressiveMediaStyleKit {
         p.secondaryActiveBg = MaterialYouColorEngine.blendRgb(base, 0xFFFFFFFF, 0.30f);
         p.onSurfaceVariant = MaterialYouColorEngine.blendRgb(base, 0xFFFFFFFF, 0.70f);
         return p;
+    }
+
+    /** The page of a cover with this colour. */
+    public static ExpressivePalette ciderPageOf(int accent) {
+        ExpressivePalette p = buildMonetPalette();
+        p.primaryAccent = accent;
+        return toCiderPage(p);
+    }
+
+    /** The playing row's title: a light tint of the page, clearly not white. */
+    public static int ciderPlayingTone(int page) {
+        float[] hsv = new float[3];
+        android.graphics.Color.colorToHSV(page, hsv);
+        if (hsv[1] < 0.12f) {
+            hsv[0] = 42f;
+        }
+        hsv[1] = 0.38f;
+        hsv[2] = 1f;
+        return android.graphics.Color.HSVToColor(hsv);
     }
 
     private static ExpressivePalette toCiderPage(ExpressivePalette from) {
