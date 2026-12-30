@@ -4,6 +4,7 @@ import android.app.Activity;
 import android.app.Application;
 import android.app.Dialog;
 import android.content.Context;
+import android.content.ContextWrapper;
 import android.content.res.ColorStateList;
 import android.content.res.Configuration;
 import android.content.res.Resources;
@@ -411,7 +412,7 @@ public final class MaterialYouColorEngine {
      * Resolves the effective Light/Dark theme state from configuration + current context.
      */
     public static boolean isLightMode() {
-        if (!MaterialYouConfig.isSystemThemeModeEnabled()) {
+        if (!MaterialYouConfig.isSystemThemeModeEnabled() || isLoginScreen(resolvePreferredContext())) {
             return false;
         }
         int mode = MaterialYouConfig.getThemeMode();
@@ -423,6 +424,17 @@ public final class MaterialYouColorEngine {
         }
         Context ctx = resolvePreferredContext();
         return isContextSystemLight(ctx);
+    }
+
+    /** TIDAL's login page is drawn for a dark background only: its logo and buttons are fixed white. */
+    private static boolean isLoginScreen(Context ctx) {
+        for (int i = 0; i < 8 && ctx != null; i++) {
+            if (ctx instanceof Activity) {
+                return "com.aspiro.wamp.LoginFragmentActivity".equals(ctx.getClass().getName());
+            }
+            ctx = ctx instanceof ContextWrapper ? ((ContextWrapper) ctx).getBaseContext() : null;
+        }
+        return false;
     }
 
     /**
@@ -438,7 +450,8 @@ public final class MaterialYouColorEngine {
             } catch (Throwable ignored) {
             }
         }
-        if (!MaterialYouConfig.isSystemThemeModeEnabled()) {
+        if (!MaterialYouConfig.isSystemThemeModeEnabled()
+                || isLoginScreen(ctx instanceof Activity ? ctx : resolvePreferredContext())) {
             return false;
         }
         int mode = MaterialYouConfig.getThemeMode();
@@ -464,6 +477,9 @@ public final class MaterialYouColorEngine {
     public static boolean resolveEffectiveDarkTheme(boolean systemIsDark) {
         if (!MaterialYouConfig.isSystemThemeModeEnabled()) {
             return systemIsDark;
+        }
+        if (isLoginScreen(resolvePreferredContext())) {
+            return true;
         }
         int mode = MaterialYouConfig.getThemeMode();
         if (mode == MaterialYouConfig.THEME_MODE_LIGHT) {
