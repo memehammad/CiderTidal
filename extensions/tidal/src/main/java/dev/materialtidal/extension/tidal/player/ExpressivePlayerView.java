@@ -4469,7 +4469,8 @@ public final class ExpressivePlayerView extends View {
         }
 
         // 3c. Compact Mini-Player row (Title/Explicit/Artist + Play/Next buttons) fading out at top of sheet
-        float miniRowAlpha = 1f - smoothstep(0.00f, 0.18f, p);
+        // Gone before the growing cover reaches the title
+        float miniRowAlpha = 1f - smoothstep(0.00f, MaterialYouConfig.isCiderPlayerEnabled() ? 0.07f : 0.18f, p);
         if (miniRowAlpha > 0.01f && miniPlayer != null) {
             float miniDriftY = -(1f - miniRowAlpha) * 8f * density;
             canvas.save();
