@@ -4783,7 +4783,8 @@ public final class ExpressivePlayerView extends View {
     private final Path ciderSheetPath = new Path();
     private Bitmap ciderSoftBitmap;
     private Bitmap ciderSoftSource;
-    private final Paint ciderSoftPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+    private final Paint ciderSoftPaint = new Paint(
+            Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG | Paint.DITHER_FLAG);
 
     private boolean isCiderMode() {
         return layoutMode != PlayerDesktopLayoutSolver.MODE_DESKTOP_LANDSCAPE
@@ -5023,21 +5024,65 @@ public final class ExpressivePlayerView extends View {
                 h - navBarInsetPx - 14f * d, cx);
     }
 
-    private RenderNode ciderBgNode;
-    private final float[] ciderBgKey = new float[18];
-    private final float[] ciderBgNow = new float[18];
+    /** The composed reflection without and with its sharp part, at half size. */
+    private Bitmap ciderFarBackdrop;
+    private Bitmap ciderNearBackdrop;
+    private boolean ciderFarValid;
+    private boolean ciderNearValid;
+    private final float[] ciderBgKey = new float[12];
+    private final float[] ciderBgNow = new float[12];
+    private int ciderBgDark;
     private Bitmap ciderBgCover;
     private Bitmap ciderBgBlur;
+    private long ciderBgMadeAt;
+    private static final float CIDER_BACKDROP_SCALE = 0.5f;
+    private static final long CIDER_BACKDROP_RECOLOR_MS = 150L;
 
     /**
-     * The reflection is a stack of full-screen layers, while the wave redraws the player on every
-     * frame. It is therefore kept as one texture and only rebuilt when something in it changes.
+     * The reflection is a stack of a dozen full-screen layers, while the wave redraws the player on
+     * every frame. So it is composed once per cover into a small picture, and only that is drawn.
      */
     private void drawCiderBackground(Canvas canvas, int w, int h, float a) {
-        if (!canvas.isHardwareAccelerated() || w <= 0 || h <= 0) {
+        Bitmap blur = ciderBlurBitmap();
+        if (!ciderBleedActive || blur == null || ciderSoftArt() == null || w <= 0 || h <= 0) {
             drawCiderBackgroundContent(canvas, w, h, a);
             return;
         }
+        refreshCiderBackdrop(w, h, blur);
+        float lr = ciderLandscape ? 0f : easeInOutCubic(lyricsReveal);
+        if (lr < 0.996f) {
+            Bitmap far = ciderBackdrop(false, w, h);
+            if (far == null) {
+                drawCiderBackgroundContent(canvas, w, h, a);
+                return;
+            }
+            bgDrawRect.set(0f, 0f, w, h);
+            ciderSoftPaint.setAlpha(Math.round(255f * a));
+            canvas.drawBitmap(far, null, bgDrawRect, ciderSoftPaint);
+            // The sharp part belongs to a cover at rest: it waits while the sheet opens or the cover is dragged
+            float near = ciderReflectionSharpness * (1f - Math.min(1f, Math.abs(coverDragX) / (56f * density)));
+            Bitmap sharp = near > 0.004f ? ciderBackdrop(true, w, h) : null;
+            if (sharp != null) {
+                bgDrawRect.set(0f, 0f, w, h);
+                ciderSoftPaint.setAlpha(Math.round(255f * a * near));
+                canvas.drawBitmap(sharp, null, bgDrawRect, ciderSoftPaint);
+            }
+            ciderSoftPaint.setAlpha(255);
+        }
+        if (lr > 0.004f) {
+            blurBitmapPaint.setColorFilter(null);
+            blurBitmapPaint.setAlpha(Math.round(255f * a * lr));
+            drawCenterCropBitmap(canvas, blur, w, h, 1.1f, blurBitmapPaint);
+            blurBitmapPaint.setAlpha(255);
+            fillPaint.setShader(null);
+            fillPaint.setStyle(Paint.Style.FILL);
+            fillPaint.setColor(MaterialYouColorEngine.withAlpha(ciderDarkTone(), Math.round(0x8A * lr * a)));
+            canvas.drawRect(0f, 0f, w, h, fillPaint);
+        }
+    }
+
+    /** Marks the composed pictures as outdated when the cover, the layout or the colour changed. */
+    private void refreshCiderBackdrop(int w, int h, Bitmap blur) {
         float[] k = ciderBgNow;
         k[0] = w;
         k[1] = h;
@@ -5045,37 +5090,64 @@ public final class ExpressivePlayerView extends View {
         k[3] = coverRect.top;
         k[4] = coverRect.right;
         k[5] = coverRect.bottom;
-        k[6] = coverDragX;
-        k[7] = lyricsReveal;
-        k[8] = ciderReflectionSharpness;
-        k[9] = MaterialYouConfig.getCiderCoverFade();
-        k[10] = MaterialYouConfig.getCiderBackdrop();
-        k[11] = ciderBleedActive ? 1f : 0f;
-        k[12] = ciderLandscape ? 1f : 0f;
+        k[6] = MaterialYouConfig.getCiderCoverFade();
+        k[7] = ciderLandscape ? 1f : 0f;
+        k[8] = density;
         int dark = ciderDarkTone();
-        k[13] = dark & 0xFFFF;
-        k[14] = dark >>> 16;
-        k[15] = density;
-        Bitmap blur = ciderBlurBitmap();
-        if (ciderBgNode == null) {
-            ciderBgNode = new RenderNode("mt-cider-bg");
-            ciderBgNode.setUseCompositingLayer(true, null);
+        boolean changed = ciderBgCover != currentCoverBitmap || ciderBgBlur != blur
+                || !java.util.Arrays.equals(k, ciderBgKey);
+        long now = SystemClock.uptimeMillis();
+        if (!changed && dark != ciderBgDark) {
+            // Colours glide to the next track's; a few steps are enough for a backdrop
+            if (now - ciderBgMadeAt < CIDER_BACKDROP_RECOLOR_MS) {
+                postInvalidateDelayed(CIDER_BACKDROP_RECOLOR_MS);
+                return;
+            }
+            changed = true;
         }
-        if (!ciderBgNode.hasDisplayList() || ciderBgCover != currentCoverBitmap || ciderBgBlur != blur
-                || !java.util.Arrays.equals(k, ciderBgKey)) {
+        if (changed) {
             System.arraycopy(k, 0, ciderBgKey, 0, k.length);
             ciderBgCover = currentCoverBitmap;
             ciderBgBlur = blur;
-            ciderBgNode.setPosition(0, 0, w, h);
-            Canvas rc = ciderBgNode.beginRecording(w, h);
-            try {
-                drawCiderBackgroundContent(rc, w, h, 1f);
-            } finally {
-                ciderBgNode.endRecording();
-            }
+            ciderBgDark = dark;
+            ciderBgMadeAt = now;
+            ciderFarValid = false;
+            ciderNearValid = false;
         }
-        ciderBgNode.setAlpha(Math.max(0f, Math.min(1f, a)));
-        canvas.drawRenderNode(ciderBgNode);
+    }
+
+    private Bitmap ciderBackdrop(boolean near, int w, int h) {
+        Bitmap out = near ? ciderNearBackdrop : ciderFarBackdrop;
+        if (out != null && (near ? ciderNearValid : ciderFarValid)) {
+            return out;
+        }
+        int bw = Math.max(1, Math.round(w * CIDER_BACKDROP_SCALE));
+        int bh = Math.max(1, Math.round(h * CIDER_BACKDROP_SCALE));
+        float drag = coverDragX, reveal = lyricsReveal, sharpness = ciderReflectionSharpness;
+        try {
+            // A new picture each time: the previous one may still be on its way to the screen
+            out = Bitmap.createBitmap(bw, bh, Bitmap.Config.ARGB_8888);
+            Canvas c = new Canvas(out);
+            c.scale(bw / (float) w, bh / (float) h);
+            coverDragX = 0f;
+            lyricsReveal = 0f;
+            ciderReflectionSharpness = near ? 1f : 0f;
+            drawCiderBackgroundContent(c, w, h, 1f);
+        } catch (Throwable t) {
+            return null;
+        } finally {
+            coverDragX = drag;
+            lyricsReveal = reveal;
+            ciderReflectionSharpness = sharpness;
+        }
+        if (near) {
+            ciderNearBackdrop = out;
+            ciderNearValid = true;
+        } else {
+            ciderFarBackdrop = out;
+            ciderFarValid = true;
+        }
+        return out;
     }
 
     private void drawCiderBackgroundContent(Canvas canvas, int w, int h, float a) {
@@ -5167,13 +5239,13 @@ public final class ExpressivePlayerView extends View {
         drawCiderUnderCover(canvas, near);
         drawCiderMirror(canvas, ciderLightBitmap, 1, 44f * d, 124f * d, near);
         int sharp = Math.round(near * (1f - ciderEdgeBlur()));
-        drawCiderMirror(canvas, currentCoverBitmap, 1, 8f * d, 72f * d, sharp);
+        drawCiderMirror(canvas, ciderSharpBitmap, 1, 8f * d, 72f * d, sharp);
         if (c.top > 0.5f) {
             // Shorter strip, same order
             float t = c.top;
             drawCiderMirror(canvas, ciderSoftArt(), -1, t * 0.55f, t * 1.3f, al);
             drawCiderMirror(canvas, ciderLightBitmap, -1, t * 0.3f, t * 0.95f, near);
-            drawCiderMirror(canvas, currentCoverBitmap, -1, t * 0.05f, t * 0.55f, sharp);
+            drawCiderMirror(canvas, ciderSharpBitmap, -1, t * 0.05f, t * 0.55f, sharp);
         }
         canvas.restore();
     }
@@ -5194,7 +5266,7 @@ public final class ExpressivePlayerView extends View {
         canvas.translate(coverDragX, 0f);
         drawCiderUnderCover(canvas, al);
         drawCiderMirror(canvas, ciderLightBitmap, 2, 30f * d, 100f * d, al);
-        drawCiderMirror(canvas, currentCoverBitmap, 2, 6f * d, 56f * d, sharp);
+        drawCiderMirror(canvas, ciderSharpBitmap, 2, 6f * d, 56f * d, sharp);
         if (c.top > 0.5f) {
             float t = c.top;
             canvas.save();
@@ -5202,7 +5274,7 @@ public final class ExpressivePlayerView extends View {
             canvas.drawBitmap(soft, null, c, ciderSoftPaint);
             canvas.restore();
             drawCiderMirror(canvas, ciderLightBitmap, -1, t * 0.3f, t * 0.95f, al);
-            drawCiderMirror(canvas, currentCoverBitmap, -1, t * 0.05f, t * 0.55f, sharp);
+            drawCiderMirror(canvas, ciderSharpBitmap, -1, t * 0.05f, t * 0.55f, sharp);
         }
         canvas.restore();
     }
@@ -5481,6 +5553,7 @@ public final class ExpressivePlayerView extends View {
             ciderSoftBitmap = ciderGaussian(src, 96, 4);
             ciderStrongBitmap = ciderGaussian(src, 64, 9);
             ciderLightBitmap = ciderGaussian(src, 240, 3);
+            ciderSharpBitmap = ciderSharpCopy(src);
         }
         return ciderSoftBitmap;
     }
@@ -5489,6 +5562,18 @@ public final class ExpressivePlayerView extends View {
     private Bitmap ciderStrongArt() {
         ciderSoftArt();
         return ciderStrongBitmap;
+    }
+
+    private Bitmap ciderSharpBitmap;
+
+    /** The cover at backdrop size, readable by the CPU. */
+    private static Bitmap ciderSharpCopy(Bitmap src) {
+        try {
+            Bitmap scaled = Bitmap.createScaledBitmap(src, 640, 640, true);
+            return scaled.getConfig() == Bitmap.Config.HARDWARE ? scaled.copy(Bitmap.Config.ARGB_8888, false) : scaled;
+        } catch (Throwable t) {
+            return null;
+        }
     }
 
     private static Bitmap ciderGaussian(Bitmap src, int size, int radius) {
