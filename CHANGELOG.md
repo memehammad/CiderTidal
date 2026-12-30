@@ -4,6 +4,7 @@
 
 - **App follows the album** (new setting, off by default): the whole app takes its Material You colours from the current cover instead of the wallpaper, and fades to the next one when the album changes.
 - **Mini player in app colours** (new setting, on by default): with Material You pages, the mini player uses the app's colours and fades into the cover's colour as it opens.
+- **Blur around the cover** (new setting, 75%): the reflection above and below the cover in the player is blurred much sooner, so it no longer looks like a mirror. 0 brings the mirror back.
 
 ## v0.8.0
 

@@ -434,6 +434,14 @@ public final class MaterialYouConfig {
                 PatchSettingsPrefs.OPT_CIDER_COVER_FADE, CIDER_COVER_FADE_DEFAULT)));
     }
 
+    public static final int CIDER_MIRROR_BLUR_DEFAULT = 75;
+
+    /** How soon the cover's reflection below and above it turns into plain colour, 0 (a mirror) to 100. */
+    public static int getCiderMirrorBlur() {
+        return Math.max(0, Math.min(100, PatchSettingsPrefs.getInt(
+                PatchSettingsPrefs.OPT_CIDER_MIRROR_BLUR, CIDER_MIRROR_BLUR_DEFAULT)));
+    }
+
     public static final int CIDER_DOCK_FLOATING = 0;
     public static final int CIDER_DOCK_PILL_BAR = 1;
     public static final int CIDER_SIDE_RIGHT = 0;

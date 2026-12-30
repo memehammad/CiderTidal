@@ -2,7 +2,7 @@
 
 [← Back to README](../README.md)
 
-All patch options configured in **Morphe Manager** serve as your initial reset defaults and can also be tweaked live inside **Settings → CiderTidal** when **In-app patch settings** is enabled. The in-app menu exposes all **115 live options**.
+All patch options configured in **Morphe Manager** serve as your initial reset defaults and can also be tweaked live inside **Settings → CiderTidal** when **In-app patch settings** is enabled. The in-app menu exposes all **116 live options**.
 
 ## Quick Overview
 
@@ -230,7 +230,7 @@ Introduces memory-aware Stale-While-Revalidate (SWR) caching and RAM LRUs for Dy
 - `cacheLyricsDisk` (*Persistent lyrics disk cache*, default: `true`).
 
 ### 21. In-app patch settings
-Adds a **`CiderTidal`** menu inside TIDAL's main Settings screen so you can toggle and customize installed CiderTidal patches live without re-patching. Includes **115 live options**, quick controls, organized sub-pages (**Cider**, **Theme & Monet**, **Navigation & Gestures**, **Audio & Playback**, **Jam Session**, **Scrobbling**, **Smart DJ**, **Typography**, **Performance & Caching**, **Developer & Privacy**), and per-page or full reset. Morphe Manager options act as the initial reset defaults.
+Adds a **`CiderTidal`** menu inside TIDAL's main Settings screen so you can toggle and customize installed CiderTidal patches live without re-patching. Includes **116 live options**, quick controls, organized sub-pages (**Cider**, **Theme & Monet**, **Navigation & Gestures**, **Audio & Playback**, **Jam Session**, **Scrobbling**, **Smart DJ**, **Typography**, **Performance & Caching**, **Developer & Privacy**), and per-page or full reset. Morphe Manager options act as the initial reset defaults.
 
 ### 22. Developer flags & telemetry blocker
 Unlocks power-user TIDAL feature flags and blocks Datadog telemetry out of the box. Options can also be toggled live in **Settings → CiderTidal → Developer & Privacy**, where the Debug Menu and log export can also be launched directly.
@@ -270,6 +270,7 @@ These live in **Settings → CiderTidal → Cider** inside the app. They need th
 | Adaptive bar colours | Off | Tints the bar with the current cover |
 | Collapse on scroll | On | The bar and mini player shrink while scrolling down |
 | Steady rows | On | Sideways rows only move when the swipe is clearly sideways |
+| Blur around the cover | 75% | How soon the cover's reflection above and below it turns into plain colour. 0 is a clear mirror |
 | App follows the album | Off | Material You colours come from the current cover instead of the wallpaper, and fade when the album changes |
 | Mini player in app colours | On | With Material You pages, the mini player uses the app's colours and fades into the cover's colour as it opens |
 

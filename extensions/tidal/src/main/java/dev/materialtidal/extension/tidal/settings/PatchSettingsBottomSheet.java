@@ -142,6 +142,7 @@ public final class PatchSettingsBottomSheet {
             PatchSettingsPrefs.OPT_CIDER_CALM_ROWS,
             PatchSettingsPrefs.OPT_CIDER_MINI_APP_COLOURS,
             PatchSettingsPrefs.OPT_CIDER_ALBUM_COLOURS,
+            PatchSettingsPrefs.OPT_CIDER_MIRROR_BLUR,
     };
     private static final int[] OPT_IDS_PLAYER_NOW = {
             PatchSettingsPrefs.OPT_PLAYER_COLOR_STYLE,
@@ -1187,6 +1188,16 @@ public final class PatchSettingsBottomSheet {
                     v -> PatchSettingsPrefs.setInt(PatchSettingsPrefs.OPT_CIDER_BACKDROP, v),
                     RELOAD_NONE,
                     false
+            ));
+            ciderGroup.add(createSliderRow(
+                    PatchSettingsIcons.ICON_SLIDER,
+                    de ? "Unschärfe um das Cover" : "Blur around the cover",
+                    0,
+                    100,
+                    5,
+                    "%",
+                    MaterialYouConfig::getCiderMirrorBlur,
+                    v -> PatchSettingsPrefs.setInt(PatchSettingsPrefs.OPT_CIDER_MIRROR_BLUR, v)
             ));
             ciderGroup.add(createSliderRow(
                     PatchSettingsIcons.ICON_SLIDER,

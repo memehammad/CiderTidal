@@ -159,8 +159,9 @@ public final class PatchSettingsPrefs {
     public static final int OPT_CIDER_CALM_ROWS = 112;
     public static final int OPT_CIDER_MINI_APP_COLOURS = 113;
     public static final int OPT_CIDER_ALBUM_COLOURS = 114;
+    public static final int OPT_CIDER_MIRROR_BLUR = 115;
 
-    public static final int OPT_COUNT = 115;
+    public static final int OPT_COUNT = 116;
 
     private static final int TYPE_NONE = 0;
     private static final int TYPE_BOOL = 1;
@@ -285,6 +286,7 @@ public final class PatchSettingsPrefs {
             "cider_calm_rows",
             "cider_mini_app_colours",
             "cider_album_colours",
+            "cider_mirror_blur",
     };
 
     private static final int[] KEY_TYPES = new int[]{
@@ -403,6 +405,7 @@ public final class PatchSettingsPrefs {
             TYPE_BOOL,   // 112 cider_calm_rows
             TYPE_BOOL,   // 113 cider_mini_app_colours
             TYPE_BOOL,   // 114 cider_album_colours
+            TYPE_INT,    // 115 cider_mirror_blur
     };
 
     private static final class OverrideSnapshot {

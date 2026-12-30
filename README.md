@@ -32,7 +32,7 @@ You need your own TIDAL subscription and your own copy of the TIDAL app. This re
 
 ## Everything can be switched
 
-Open **Settings → CiderTidal** inside the app. The **Cider** page has 18 settings, and the menu has 115 in total.
+Open **Settings → CiderTidal** inside the app. The **Cider** page has 19 settings, and the menu has 116 in total.
 
 - Turn off **Cider pages** to get MaterialTidal's pages back.
 - Turn off **Cider player** to get MaterialTidal's player back. This turns the Cider pages off too.
@@ -87,7 +87,7 @@ Each app has its own login, downloads and settings. You can change the package n
 | [Last.fm & ListenBrainz scrobbling](docs/PATCHES.md#18-lastfm--listenbrainz-scrobbling) | Integrations | On | Direct scrobbling with Now Playing updates & persistent offline queue |
 | [Linn Majik DSM Wi-Fi playback](docs/PATCHES.md#19-linn-majik-dsm-wi-fi-playback) | Integrations | Off | OpenHome Wi-Fi discovery & Lossless/Hi-Res FLAC streaming |
 | [Dynamic smart caching](docs/PATCHES.md#20-dynamic-smart-caching) | Performance | On | Memory-aware SWR caching, tab preservation, palette cache & lyrics disk cache |
-| [In-app patch settings](docs/PATCHES.md#21-in-app-patch-settings) | Settings | On | Live `CiderTidal` menu inside TIDAL Settings with 115 options |
+| [In-app patch settings](docs/PATCHES.md#21-in-app-patch-settings) | Settings | On | Live `CiderTidal` menu inside TIDAL Settings with 116 options |
 | [Developer flags & telemetry blocker](docs/PATCHES.md#22-developer-flags--telemetry-blocker) | Settings | On | 32-bit float audio, Debug Menu, log export & Datadog telemetry blocking |
 | [Change package and app name](docs/PATCHES.md#23-change-package-and-app-name) | Misc | On | Installs as its own app next to TIDAL and MaterialTidal |
 

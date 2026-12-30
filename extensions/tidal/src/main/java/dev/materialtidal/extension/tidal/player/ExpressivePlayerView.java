@@ -5710,6 +5710,7 @@ public final class ExpressivePlayerView extends View {
         k[6] = MaterialYouConfig.getCiderCoverFade();
         k[7] = ciderLandscape ? 1f : 0f;
         k[8] = density;
+        k[9] = MaterialYouConfig.getCiderMirrorBlur();
         int dark = ciderDarkTone();
         boolean changed = ciderBgCover != currentCoverBitmap || ciderBgBlur != blur
                 || !java.util.Arrays.equals(k, ciderBgKey);
@@ -5852,21 +5853,27 @@ public final class ExpressivePlayerView extends View {
         }
         canvas.save();
         canvas.translate(dragX, 0f);
-        drawCiderMirror(canvas, ciderSoftArt(), 1, 90f * d, 220f * d, al);
+        float s = MaterialYouConfig.getCiderMirrorBlur() / 100f;
+        drawCiderMirror(canvas, ciderSoftArt(), 1, mix(90f, 16f, s) * d, mix(220f, 120f, s) * d, al);
         // While the sheet opens the cover is still on its way, so the sharp part waits for it
         int near = Math.round(al * ciderReflectionSharpness);
         drawCiderUnderCover(canvas, near);
-        drawCiderMirror(canvas, ciderLightBitmap, 1, 44f * d, 124f * d, near);
+        drawCiderMirror(canvas, ciderLightBitmap, 1, mix(44f, 2f, s) * d, mix(124f, 44f, s) * d, near);
         int sharp = Math.round(near * (1f - ciderEdgeBlur()));
-        drawCiderMirror(canvas, ciderSharpBitmap, 1, 8f * d, 72f * d, sharp);
+        drawCiderMirror(canvas, ciderSharpBitmap, 1, mix(8f, 0f, s) * d, mix(72f, 14f, s) * d, sharp);
         if (c.top > 0.5f) {
             // Shorter strip, same order
             float t = c.top;
-            drawCiderMirror(canvas, ciderSoftArt(), -1, t * 0.55f, t * 1.3f, al);
-            drawCiderMirror(canvas, ciderLightBitmap, -1, t * 0.3f, t * 0.95f, near);
-            drawCiderMirror(canvas, ciderSharpBitmap, -1, t * 0.05f, t * 0.55f, sharp);
+            drawCiderMirror(canvas, ciderSoftArt(), -1, t * mix(0.55f, 0.15f, s), t * mix(1.3f, 1f, s), al);
+            drawCiderMirror(canvas, ciderLightBitmap, -1, t * mix(0.3f, 0.02f, s), t * mix(0.95f, 0.5f, s), near);
+            drawCiderMirror(canvas, ciderSharpBitmap, -1, t * mix(0.05f, 0f, s), t * mix(0.55f, 0.16f, s), sharp);
         }
         canvas.restore();
+    }
+
+    /** From {@code none} at a blur setting of 0 to {@code full} at 100. */
+    private static float mix(float none, float full, float s) {
+        return none + (full - none) * s;
     }
 
     /**
@@ -5916,8 +5923,9 @@ public final class ExpressivePlayerView extends View {
         drawCiderUnderCover(canvas, al);
         // Gone before the title and the buttons start, so nothing recognisable sits under them
         float room = Math.max(16f * d, Math.min(64f * d, ciderSideRoom - 6f * d));
-        drawCiderMirror(canvas, ciderLightBitmap, 2, room * 0.3f, room, al);
-        drawCiderMirror(canvas, ciderSharpBitmap, 2, room * 0.06f, room * 0.62f, sharp);
+        float s = MaterialYouConfig.getCiderMirrorBlur() / 100f;
+        drawCiderMirror(canvas, ciderLightBitmap, 2, room * mix(0.3f, 0.02f, s), room * mix(1f, 0.6f, s), al);
+        drawCiderMirror(canvas, ciderSharpBitmap, 2, room * mix(0.06f, 0f, s), room * mix(0.62f, 0.2f, s), sharp);
         if (c.top > 0.5f) {
             float t = c.top;
             canvas.save();
@@ -5926,8 +5934,8 @@ public final class ExpressivePlayerView extends View {
             ciderSoftPaint.setAlpha(al);
             canvas.drawBitmap(soft, null, c, ciderSoftPaint);
             canvas.restore();
-            drawCiderMirror(canvas, ciderLightBitmap, -1, t * 0.3f, t * 0.95f, al);
-            drawCiderMirror(canvas, ciderSharpBitmap, -1, t * 0.05f, t * 0.55f, sharp);
+            drawCiderMirror(canvas, ciderLightBitmap, -1, t * mix(0.3f, 0.02f, s), t * mix(0.95f, 0.5f, s), al);
+            drawCiderMirror(canvas, ciderSharpBitmap, -1, t * mix(0.05f, 0f, s), t * mix(0.55f, 0.16f, s), sharp);
         }
         canvas.restore();
     }
