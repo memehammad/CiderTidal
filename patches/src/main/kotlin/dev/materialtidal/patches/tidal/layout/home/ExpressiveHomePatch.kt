@@ -11,6 +11,7 @@ import app.morphe.patcher.patch.mutableClassDefBy
 import app.morphe.patcher.patch.patch
 import app.morphe.patcher.patch.stringOption
 import app.morphe.patcher.util.matchSingle
+import app.morphe.patcher.util.smali.ExternalLabel
 import app.morphe.patcher.util.p0Register
 import app.morphe.patcher.util.proxy.mutableTypes.MutableClass
 import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod
@@ -1848,6 +1849,37 @@ val expressiveHomePatch = patch(
             if (titleReg > 15) {
                 throw PatchException("Title register v$titleReg out of 4-bit range in AppBar title lambda")
             }
+
+            // The title has its own label colour, independent of the top bar's content colour.
+            val titleColorIdx = m.instructions.withIndex().firstOrNull { (i, insn) ->
+                i > strResIdx && insn.opcode == Opcode.INVOKE_VIRTUAL &&
+                    ((insn as? ReferenceInstruction)?.reference as? MethodReference)?.let {
+                        it.parameterTypes.isEmpty() && it.returnType == marketColorType
+                    } == true
+            }?.index ?: throw PatchException("Could not find the title colour in AppBar title lambda")
+            val moveTitleColor = m.getInstruction(titleColorIdx + 1)
+            if (moveTitleColor.opcode != Opcode.MOVE_RESULT_OBJECT) {
+                throw PatchException("Expected move-result-object after the title colour in AppBar title lambda")
+            }
+            val titleColorReg = (moveTitleColor as OneRegisterInstruction).registerA
+            val titleScratch = titleColorReg + 1
+            if (!isRegOverwrittenWithConstBeforeRead(m, titleColorIdx + 2, titleScratch)) {
+                throw PatchException("Scratch register v$titleScratch in AppBar title lambda is not provably dead")
+            }
+            m.addInstructionsWithLabels(
+                titleColorIdx + 2,
+                """
+                    invoke-static {}, $EXPRESSIVE_HOME_BRIDGE_CLASS->isHomeTitleTinted()Z
+                    move-result v$titleScratch
+                    if-eqz v$titleScratch, :mt_title_colour_done
+                    invoke-static {}, $EXPRESSIVE_HOME_BRIDGE_CLASS->getHomeTitleArgb()I
+                    move-result v$titleScratch
+                    new-instance v$titleColorReg, $marketColorType
+                    invoke-direct/range { v$titleColorReg .. v$titleScratch }, $marketColorType-><init>(I)V
+                """,
+                ExternalLabel("mt_title_colour_done", m.getInstruction(titleColorIdx + 2)),
+            )
+
             m.addInstructions(
                 strResIdx + 2,
                 """

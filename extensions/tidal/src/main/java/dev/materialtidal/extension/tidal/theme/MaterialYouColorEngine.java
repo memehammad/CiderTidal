@@ -1206,14 +1206,20 @@ public final class MaterialYouColorEngine {
         lastPaletteFetchMs = 0L;
     }
 
+    private static volatile boolean cachedCiderBlack;
+
     private static PaletteSnapshot snapshot() {
         long now = System.currentTimeMillis();
         boolean light = isLightMode();
         PaletteSnapshot snap = cachedSnapshot;
         // Refresh periodically or immediately if effective Light/Dark mode changed.
-        if (snap == null || snap.isLightMode != light || (now - lastPaletteFetchMs) > 4000L) {
+        // The page colours can change (or be loaded from storage) after the first palette was built.
+        boolean ciderBlack = MaterialYouConfig.isCiderBlack();
+        if (snap == null || snap.isLightMode != light || cachedCiderBlack != ciderBlack
+                || (now - lastPaletteFetchMs) > 4000L) {
             snap = new PaletteSnapshot(loadSystemPalette(), light);
             cachedSnapshot = snap;
+            cachedCiderBlack = ciderBlack;
             lastPaletteFetchMs = now;
             logPaletteIfChanged(snap, lastPaletteSource);
         }

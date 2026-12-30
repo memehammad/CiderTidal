@@ -501,6 +501,15 @@ public final class ExpressiveHomeBridge {
         return getHomeTopBarBgCompose();
     }
 
+    /** Cider in the wallpaper's colours: the large title carries the accent. */
+    public static boolean isHomeTitleTinted() {
+        return MaterialYouConfig.isExpressiveHomeEnabled() && MaterialYouConfig.isCiderMaterial();
+    }
+
+    public static int getHomeTitleArgb() {
+        return MaterialYouColorEngine.getHomeTopBarContent();
+    }
+
     public static long getHomeTopBarContentCompose() {
         return argbToComposeColor(MaterialYouColorEngine.getHomeTopBarContent());
     }

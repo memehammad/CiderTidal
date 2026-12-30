@@ -165,9 +165,12 @@ public final class ExpressiveHomeTopBlurDrawAdapter {
         float h = 36f * d;
         float top = lastStatusBarPx + 6f * d - (1f - a) * 8f * d;
         pillRect.set(16f * d, top, 16f * d + pillText.measureText(title) + 32f * d, top + h);
-        pillPaint.setColor(MaterialYouColorEngine.withAlpha(light ? 0xFFF4F4F4 : 0xFF1E1E1E, Math.round(0xEB * a)));
+        boolean tinted = !light && ExpressiveHomeBridge.isHomeTitleTinted();
+        int pillBg = tinted ? MaterialYouColorEngine.getSurfaceContainerHigh() : light ? 0xFFF4F4F4 : 0xFF1E1E1E;
+        int pillFg = tinted ? ExpressiveHomeBridge.getHomeTitleArgb() : light ? 0xFF111111 : 0xFFFFFFFF;
+        pillPaint.setColor(MaterialYouColorEngine.withAlpha(pillBg, Math.round(0xEB * a)));
         canvas.drawRoundRect(pillRect, h * 0.5f, h * 0.5f, pillPaint);
-        pillText.setColor(MaterialYouColorEngine.withAlpha(light ? 0xFF111111 : 0xFFFFFFFF, Math.round(255f * a)));
+        pillText.setColor(MaterialYouColorEngine.withAlpha(pillFg, Math.round(255f * a)));
         Paint.FontMetrics fm = pillText.getFontMetrics();
         canvas.drawText(title, pillRect.left + 16f * d, pillRect.centerY() - (fm.ascent + fm.descent) * 0.5f, pillText);
     }
