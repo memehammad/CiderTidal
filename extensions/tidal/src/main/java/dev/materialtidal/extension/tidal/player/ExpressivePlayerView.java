@@ -2760,7 +2760,7 @@ public final class ExpressivePlayerView extends View {
         if (bmp == null || bmp.isRecycled()) {
             return buildDefaultPalette();
         }
-        Bitmap small = Bitmap.createScaledBitmap(bmp, 24, 24, true);
+        Bitmap small = dev.materialtidal.extension.tidal.playlist.ExpressiveMediaStyleKit.shrink(bmp);
         float[] bucketWeight = new float[24];
         float[] bucketSat = new float[24];
         float[] hsl = new float[3];

@@ -26,7 +26,7 @@ public final class CoverPaletteCache {
 
     public static final int PALETTE_FIELD_COUNT = 14;
     private static final int MAGIC = 0x4D545031; // "MTP1"
-    private static final String DISK_DIR_NAME = "mt_palettes_v1";
+    private static final String DISK_DIR_NAME = "mt_palettes_v2";
     private static final String INDEX_FILE_NAME = "index.bin";
 
     private static final Object LOCK = new Object();

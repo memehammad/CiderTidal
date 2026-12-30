@@ -402,7 +402,7 @@ public final class ExpressiveMiniPlayerView extends View {
                 boolean hasAccent = false;
                 Bitmap sample = null;
                 try {
-                    sample = Bitmap.createScaledBitmap(loaded, 24, 24, true);
+                    sample = ExpressiveMediaStyleKit.shrink(loaded);
                     ExpressiveMediaStyleKit.ExpressivePalette pal =
                             ExpressiveMediaStyleKit.derivePaletteFromSample(sample);
                     if (pal != null) {

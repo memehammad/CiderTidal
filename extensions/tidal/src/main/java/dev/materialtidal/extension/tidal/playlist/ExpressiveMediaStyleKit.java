@@ -150,9 +150,12 @@ public final class ExpressiveMediaStyleKit {
             copyPalette(active, target);
         }
 
+        private volatile boolean startedInCoverColour;
+
         /** Starts right away in the colour of a cover that is already known. */
         public void startCiderPage(int accent) {
             useCiderPage();
+            startedInCoverColour = accent != 0;
             if (accent != 0) {
                 ExpressivePalette p = buildMonetPalette();
                 p.primaryAccent = accent;
@@ -276,7 +279,7 @@ public final class ExpressiveMediaStyleKit {
                             if (!destroyed && lastDrawable == drawable) {
                                 animateTo(derived);
                             }
-                        }, 700L);
+                        }, startedInCoverColour ? 5000L : 700L); // a colour from the tapped cover never turns grey in between
                         return;
                     }
                     if (fullCacheKey != null) {
@@ -685,6 +688,25 @@ public final class ExpressiveMediaStyleKit {
         return null;
     }
 
+    /**
+     * 24x24, halved step by step: every pixel counts. In one step only a few of a large cover's pixels
+     * are looked at, and the same cover gives another colour at another size.
+     */
+    public static Bitmap shrink(Bitmap source) {
+        Bitmap now = source;
+        while (now != null && now.getWidth() >= 48 && now.getHeight() >= 48) {
+            now = swap(now, Bitmap.createScaledBitmap(now, now.getWidth() / 2, now.getHeight() / 2, true), source);
+        }
+        return now == null ? null : swap(now, Bitmap.createScaledBitmap(now, 24, 24, true), source);
+    }
+
+    private static Bitmap swap(Bitmap old, Bitmap next, Bitmap source) {
+        if (old != source && old != next) {
+            old.recycle();
+        }
+        return next;
+    }
+
     public static Bitmap createPaletteSampleBitmap(Drawable d) {
         Bitmap bmp = unwrapBitmap(d);
         if (bmp == null || bmp.isRecycled() || bmp.getWidth() <= 0 || bmp.getHeight() <= 0) {
@@ -699,7 +721,7 @@ public final class ExpressiveMediaStyleKit {
             if (isHw) {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
                     try {
-                        scaled = Bitmap.createScaledBitmap(bmp, 24, 24, true);
+                        scaled = shrink(bmp);
                         if (scaled != null && !scaled.isRecycled()) {
                             result = scaled.copy(Bitmap.Config.ARGB_8888, false);
                         }
@@ -715,7 +737,7 @@ public final class ExpressiveMediaStyleKit {
                 if (result == null) {
                     swFull = bmp.copy(Bitmap.Config.ARGB_8888, false);
                     if (swFull != null && !swFull.isRecycled()) {
-                        scaled = Bitmap.createScaledBitmap(swFull, 24, 24, true);
+                        scaled = shrink(swFull);
                         if (scaled != null && !scaled.isRecycled()) {
                             if (scaled == swFull || scaled.getConfig() != Bitmap.Config.ARGB_8888) {
                                 result = scaled.copy(Bitmap.Config.ARGB_8888, false);
@@ -726,7 +748,7 @@ public final class ExpressiveMediaStyleKit {
                     }
                 }
             } else {
-                scaled = Bitmap.createScaledBitmap(bmp, 24, 24, true);
+                scaled = shrink(bmp);
                 if (scaled != null && !scaled.isRecycled()) {
                     if (scaled == bmp || scaled.getConfig() != Bitmap.Config.ARGB_8888) {
                         result = scaled.copy(Bitmap.Config.ARGB_8888, false);

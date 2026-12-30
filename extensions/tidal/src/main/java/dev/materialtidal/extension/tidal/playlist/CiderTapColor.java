@@ -141,8 +141,8 @@ public final class CiderTapColor {
             if (cover == null) {
                 return;
             }
-            Bitmap sample = Bitmap.createScaledBitmap(Bitmap.createBitmap(shot, cover.left, cover.top,
-                    cover.width(), cover.height()), PATCH, PATCH, true);
+            Bitmap sample = ExpressiveMediaStyleKit.shrink(Bitmap.createBitmap(shot, cover.left, cover.top,
+                    cover.width(), cover.height()));
             if (looksLikeCover(sample)) {
                 keep(sample);
             }
