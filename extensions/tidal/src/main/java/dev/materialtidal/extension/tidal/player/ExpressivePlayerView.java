@@ -5154,8 +5154,10 @@ public final class ExpressivePlayerView extends View {
                 canvas.drawBitmap(strong, null, bgDrawRect, ciderSoftPaint);
                 canvas.restore();
             }
-            // Behind the cover, seen while it is swiped sideways
-            canvas.drawBitmap(strong, null, c, ciderSoftPaint);
+            // Behind the cover, seen while it is swiped sideways and while the sheet opens. The same
+            // picture as the reflections next to it, so no edge shows where the cover will come to rest
+            Bitmap under = ciderSoftArt();
+            canvas.drawBitmap(under != null ? under : strong, null, c, ciderSoftPaint);
         }
         canvas.save();
         canvas.translate(dragX, 0f);
