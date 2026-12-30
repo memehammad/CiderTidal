@@ -74,6 +74,7 @@ public final class ExpressiveMiniPlayerExpandOverlayView extends View {
 
     private ExpressiveMiniPlayerExpandOverlayView(Context context, ViewGroup root, View coordinator) {
         super(context);
+        dev.materialtidal.extension.tidal.player.CiderSpring.wantHighFrameRate(this);
         this.density = context.getResources().getDisplayMetrics().density;
         this.rootRef = new WeakReference<>(root);
         this.coordinatorRef = new WeakReference<>(coordinator);

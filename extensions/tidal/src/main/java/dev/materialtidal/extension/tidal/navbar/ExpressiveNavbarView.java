@@ -146,6 +146,7 @@ public final class ExpressiveNavbarView extends View {
 
     public ExpressiveNavbarView(Context context) {
         super(context);
+        dev.materialtidal.extension.tidal.player.CiderSpring.wantHighFrameRate(this);
         this.density = context.getResources().getDisplayMetrics().density;
         setWillNotDraw(false);
         setForceDarkAllowed(false);
@@ -319,9 +320,6 @@ public final class ExpressiveNavbarView extends View {
         fillPaint.setStyle(Paint.Style.FILL);
         for (int i = 0; i < 2; i++) {
             RectF r = i == 0 ? capsuleRect : searchRect;
-            fillPaint.setColor(0x33000000);
-            tempRect.set(r.left, r.top + 2f * d, r.right, r.bottom + 2f * d);
-            canvas.drawRoundRect(tempRect, h * 0.5f, h * 0.5f, fillPaint);
             fillPaint.setColor(bg);
             canvas.drawRoundRect(r, h * 0.5f, h * 0.5f, fillPaint);
         }
@@ -883,10 +881,7 @@ public final class ExpressiveNavbarView extends View {
                     ? MaterialYouColorEngine.blendRgb(capsuleColor, 0xFFFFFFFF, 0.2f) : 0xFF3D3D3D;
             activeContentColor = 0xFFFFFFFF;
             inactiveContentColor = 0xFFBDBDBD;
-            tempRect.set(capsuleRect.left, top + 2f * density, searchRect.right, bottom + 2f * density);
             fillPaint.setStyle(Paint.Style.FILL);
-            fillPaint.setColor(0x33000000);
-            canvas.drawRoundRect(tempRect, capH * 0.5f, capH * 0.5f, fillPaint);
             tempRect.set(capsuleRect.left, top, searchRect.right, bottom);
             fillPaint.setColor(capsuleColor);
             canvas.drawRoundRect(tempRect, capH * 0.5f, capH * 0.5f, fillPaint);

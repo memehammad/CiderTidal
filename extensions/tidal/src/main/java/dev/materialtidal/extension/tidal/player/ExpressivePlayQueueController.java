@@ -1024,6 +1024,11 @@ final class ExpressivePlayQueueController {
             dockFade.setLayoutParams(f);
         }
         rootView.setTranslationY(Math.max(0f, left));
+        float over = host.getCiderSheetOver();
+        if ((over > 0f || rootView.getScaleY() != 1f) && rootView.getHeight() > 0) {
+            rootView.setPivotY(rootView.getHeight());
+            rootView.setScaleY(1f + over / rootView.getHeight());
+        }
         rootView.setAlpha(sheetFade * ramp(p, 0.08f, 0.28f));
         if (actionOverlay != null) {
             actionOverlay.setTranslationY(Math.max(0f, left));
@@ -4067,9 +4072,9 @@ final class ExpressivePlayQueueController {
                         boolean fling = ev.getActionMasked() == MotionEvent.ACTION_UP
                                 && vy > dpf(900f) && lastDy > dpf(24f);
                         if (lastDy > dpf(115f) || fling) {
-                            dismissSheetAnimated();
+                            dismissSheetAnimated(vy);
                         } else {
-                            animateSheetBack();
+                            animateSheetBack(vy);
                         }
                         dragging = false;
                         break;
@@ -4148,9 +4153,9 @@ final class ExpressivePlayQueueController {
                             boolean flingDown = ev.getActionMasked() == MotionEvent.ACTION_UP
                                     && vy > dpf(900f) && lastDy > dpf(24f);
                             if (dragging && (lastDy > dpf(115f) || flingDown)) {
-                                dismissSheetAnimated();
+                                dismissSheetAnimated(vy);
                             } else if (dragging) {
-                                animateSheetBack();
+                                animateSheetBack(vy);
                             }
                             dragging = false;
                             return true;
@@ -4233,10 +4238,10 @@ final class ExpressivePlayQueueController {
         }
     }
 
-    private void animateSheetBack() {
+    private void animateSheetBack(float vy) {
         ExpressivePlayerView host = sheetReady ? sheetHost() : null;
         if (host != null) {
-            host.settleCiderSheet(true);
+            host.settleCiderSheet(true, -vy);
             return;
         }
         boolean reduced = isReducedMotion(context);
@@ -4262,6 +4267,10 @@ final class ExpressivePlayQueueController {
     }
 
     private void dismissSheetAnimated() {
+        dismissSheetAnimated(0f);
+    }
+
+    private void dismissSheetAnimated(float vy) {
         if (destroyed || dismissing) {
             return;
         }
@@ -4272,7 +4281,7 @@ final class ExpressivePlayQueueController {
         }
         ExpressivePlayerView host = sheetReady ? sheetHost() : null;
         if (host != null) {
-            host.settleCiderSheet(false);
+            host.settleCiderSheet(false, -vy);
             return;
         }
         if (isReducedMotion(context)) {

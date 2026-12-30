@@ -214,6 +214,7 @@ public final class ExpressiveMiniPlayerView extends View {
 
     public ExpressiveMiniPlayerView(Context context) {
         super(context);
+        dev.materialtidal.extension.tidal.player.CiderSpring.wantHighFrameRate(this);
         this.density = context.getResources().getDisplayMetrics().density;
         this.touchSlop = ViewConfiguration.get(context).getScaledTouchSlop();
         setWillNotDraw(false);
@@ -1468,9 +1469,6 @@ public final class ExpressiveMiniPlayerView extends View {
         float r = cardRect.height() * 0.5f;
 
         fillPaint.setStyle(Paint.Style.FILL);
-        fillPaint.setColor(0x40000000);
-        tempRect.set(cardRect.left, cardRect.top + 3f * d, cardRect.right, cardRect.bottom + 3f * d);
-        canvas.drawRoundRect(tempRect, r, r, fillPaint);
         // Opaque while it travels, because two views then draw the same card
         fillPaint.setColor(MaterialYouColorEngine.withAlpha(bg,
                 fold > 0.001f ? 0xFF : 0xF2));

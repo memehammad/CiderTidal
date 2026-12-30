@@ -85,6 +85,7 @@ public final class ExpressiveProgressiveBlurOverlayView extends View {
     private ExpressiveProgressiveBlurOverlayView(
             Context context, ViewGroup root, View coordinator, View appScaffold) {
         super(context);
+        dev.materialtidal.extension.tidal.player.CiderSpring.wantHighFrameRate(this);
         this.density = context.getResources().getDisplayMetrics().density;
         this.rootRef = new WeakReference<>(root);
         this.coordinatorRef = new WeakReference<>(coordinator);

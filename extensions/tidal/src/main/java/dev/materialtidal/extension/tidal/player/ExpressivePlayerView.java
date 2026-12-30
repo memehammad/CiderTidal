@@ -591,6 +591,7 @@ public final class ExpressivePlayerView extends View {
 
     public ExpressivePlayerView(Context context) {
         super(context);
+        CiderSpring.wantHighFrameRate(this);
         this.density = context.getResources().getDisplayMetrics().density;
         this.scaledDensity = context.getResources().getDisplayMetrics().scaledDensity;
         this.syllableRenderer = new SyllableLyricsRenderer(this.density, this.scaledDensity);
@@ -4433,7 +4434,7 @@ public final class ExpressivePlayerView extends View {
         // and fade it out again as the full-screen player takes over.
         float sheetShadowAlpha = smoothstep(0.12f, 0.38f, p)
                 * (1f - smoothstep(0.90f, 0.98f, p));
-        if (sheetShadowAlpha > 0.01f) {
+        if (sheetShadowAlpha > 0.01f && !isCiderMode()) {
             int shadowColor = MaterialYouColorEngine.withAlpha(
                     activePalette.shadowBase,
                     Math.round(Color.alpha(activePalette.shadowBase) * sheetShadowAlpha));
@@ -4943,6 +4944,7 @@ public final class ExpressivePlayerView extends View {
 
     private void releaseCiderPage(float dx) {
         boolean next = dx < 0f;
+        if (SystemClock.uptimeMillis() - ciderPageLastT > 80L) ciderPageVel = 0f;
         float flick = 500f * density;
         boolean turn = next
                 ? (ciderPageVel < -flick || (dx < -getWidth() * CIDER_PAGE_TURN && ciderPageVel < flick))
@@ -4982,8 +4984,13 @@ public final class ExpressivePlayerView extends View {
             endCiderPage(target != 0f);
             return;
         }
-        float way = Math.abs(target - ciderPageX) / Math.max(1f, getWidth());
-        runCiderPage(ciderPageX, target, Math.round(150f + 230f * way), v -> ciderPageX = v, target != 0f);
+        final float from = ciderPageX;
+        // At the finger's speed, but never past the edge: there is no third page to show
+        float speed = Math.max(-6f * getWidth(), Math.min(6f * getWidth(), ciderPageVel));
+        startCiderPage(CiderSpring.create(from, target, speed, 1f, v -> {
+            ciderPageX = target > from ? Math.min(target, v) : Math.max(target, v);
+            invalidate();
+        }), target != 0f);
     }
 
     /** Song changed without a swipe: the whole page dissolves into the next one. */
@@ -5011,13 +5018,18 @@ public final class ExpressivePlayerView extends View {
     }
 
     private void runCiderPage(float from, float to, long ms, PageStep step, boolean arrive) {
-        ciderPageAnim = android.animation.ValueAnimator.ofFloat(from, to);
-        ciderPageAnim.setDuration(ms);
-        ciderPageAnim.setInterpolator(new android.view.animation.DecelerateInterpolator(1.7f));
-        ciderPageAnim.addUpdateListener(a -> {
+        android.animation.ValueAnimator anim = android.animation.ValueAnimator.ofFloat(from, to);
+        anim.setDuration(ms);
+        anim.setInterpolator(new android.view.animation.DecelerateInterpolator(1.7f));
+        anim.addUpdateListener(a -> {
             step.set((float) a.getAnimatedValue());
             invalidate();
         });
+        startCiderPage(anim, arrive);
+    }
+
+    private void startCiderPage(android.animation.ValueAnimator anim, boolean arrive) {
+        ciderPageAnim = anim;
         ciderPageAnim.addListener(new android.animation.AnimatorListenerAdapter() {
             private boolean cancelled;
 
@@ -5284,18 +5296,37 @@ public final class ExpressivePlayerView extends View {
         invalidate();
     }
 
+    /** How far the sheet swings past its place; its lower edge stays, so it stretches a little. */
+    private float ciderSheetOver;
+
+    float getCiderSheetOver() {
+        return ciderSheetOver;
+    }
+
     void settleCiderSheet(boolean open) {
+        settleCiderSheet(open, 0f);
+    }
+
+    /** {@code speed}: upward, in pixels per second, as the finger let go. */
+    void settleCiderSheet(boolean open, float speed) {
         removeCallbacks(ciderBarReset);
-        float p = getCiderSheetProgress();
-        float way = open ? 1f - p : p;
-        animateCiderBarTo(open ? ciderSheetTravel : 0f, Math.round(170f + 210f * way),
-                new android.view.animation.DecelerateInterpolator(1.9f));
+        if (ciderBarAnim != null) ciderBarAnim.cancel();
+        final float travel = ciderSheetTravel;
+        float limit = 9000f * density;
+        ciderBarAnim = CiderSpring.create(ciderBarOffset, open ? travel : 0f,
+                Math.max(-limit, Math.min(limit, speed)), open ? 0.78f : 1f, v -> {
+                    ciderBarOffset = Math.max(0f, Math.min(travel, v));
+                    ciderSheetOver = open ? Math.max(0f, Math.min(16f * density, v - travel)) : 0f;
+                    ExpressivePlayQueueController.onSheetMoved();
+                    invalidate();
+                });
         ciderBarAnim.addListener(new android.animation.AnimatorListenerAdapter() {
             private boolean cancelled;
 
             @Override
             public void onAnimationCancel(android.animation.Animator a) {
                 cancelled = true;
+                ciderSheetOver = 0f;
             }
 
             @Override
@@ -5312,6 +5343,7 @@ public final class ExpressivePlayerView extends View {
                 }
             }
         });
+        ciderBarAnim.start();
     }
 
     /**
@@ -9132,13 +9164,15 @@ public final class ExpressivePlayerView extends View {
                     ciderBarLastT = t;
                     setCiderSheetOffset(ciderBarDownY - y - 10f * density);
                 } else if (am == MotionEvent.ACTION_UP || am == MotionEvent.ACTION_CANCEL) {
+                    // A finger that rested before letting go has no speed left
+                    if (t - ciderBarLastT > 80L) ciderBarVel = 0f;
                     float flick = 370f * density;
                     boolean open = ciderBarVel > flick
                             || (ciderBarVel > -flick && getCiderSheetProgress() > 0.22f);
                     if (open) {
                         performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK);
                     }
-                    settleCiderSheet(open);
+                    settleCiderSheet(open, ciderBarVel);
                     ciderBarPull = false;
                     ciderBarPullFired = false;
                     invalidate();
