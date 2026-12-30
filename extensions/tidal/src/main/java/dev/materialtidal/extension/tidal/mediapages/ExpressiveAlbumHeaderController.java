@@ -113,6 +113,10 @@ final class ExpressiveAlbumHeaderController implements ExpressivePlaylistBridge.
         ExpressivePlaylistBridge.setActiveAccentProvider(controller);
     }
 
+    void setPageController(ExpressiveDynamicPageController page) {
+        pageControllerRef = new WeakReference<>(page);
+    }
+
     static ExpressiveAlbumHeaderController findForItemView(View child) {
         return child != null ? CONTROLLERS.get(child) : null;
     }

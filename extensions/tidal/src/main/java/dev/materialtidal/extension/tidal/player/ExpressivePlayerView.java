@@ -5170,6 +5170,8 @@ public final class ExpressivePlayerView extends View {
         if (dir > 0) t -= 1f; else b += 1f;
         int layer = canvas.saveLayer(c.left, t, c.right, b, null);
         canvas.save();
+        // The last rows are fully faded anyway; leaving them out means no line can remain there
+        canvas.clipRect(c.left - 1f, dir > 0 ? t - 2f : t + 3f, c.right + 1f, dir > 0 ? b - 3f : b + 2f);
         canvas.scale(1f, -1f, 0f, edge);
         ciderSoftPaint.setAlpha(alpha);
         canvas.drawBitmap(bmp, null, c, ciderSoftPaint);
@@ -5193,6 +5195,7 @@ public final class ExpressivePlayerView extends View {
         float l = c.right - 1f, r = c.right + end;
         int layer = canvas.saveLayer(l, c.top, r, c.bottom, null);
         canvas.save();
+        canvas.clipRect(l - 2f, c.top - 1f, r - 3f, c.bottom + 1f);
         canvas.scale(-1f, 1f, c.right, 0f);
         ciderSoftPaint.setAlpha(alpha);
         canvas.drawBitmap(bmp, null, c, ciderSoftPaint);

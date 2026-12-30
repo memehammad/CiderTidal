@@ -21,6 +21,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.WeakHashMap;
 
+import dev.materialtidal.extension.tidal.playlist.CiderButtons;
 import dev.materialtidal.extension.tidal.navbar.ExpressiveCoverPlaybackBus;
 import dev.materialtidal.extension.tidal.navbar.ExpressiveCoverShapeViews;
 import dev.materialtidal.extension.tidal.playlist.ExpressiveMediaStyleKit;
@@ -441,7 +442,8 @@ final class ExpressiveDynamicPageController {
         }
         View first = rv.getChildAt(0);
         int pos = rv.getChildAdapterPosition(first);
-        if (pos == 0) {
+        // No position yet (row just being attached): the first row can only be the header
+        if (pos <= 0) {
             return Math.max(0, -first.getTop() + rv.getPaddingTop());
         }
         int offset = rv.computeVerticalScrollOffset();
@@ -550,7 +552,47 @@ final class ExpressiveDynamicPageController {
         // The background's insets become padding, which keeps number and menu inside the card
         row.setPadding(side, 0, side, 0);
         tintCiderRow(row, albumArtist);
+        layoutCiderTrackRow(row);
         CiderRowDuration.apply(row, idOptions, CiderRowDuration.read(recyclerView, pos), density);
+    }
+
+    /** Cider's row: 52dp tall, number centred at 34dp, title from 57dp, everything on one line. */
+    private void layoutCiderTrackRow(View row) {
+        View artist = ExpressiveMediaStyleKit.findView(row, idArtistName);
+        boolean oneLine = artist == null || artist.getVisibility() == View.GONE;
+        View gap = ExpressiveMediaStyleKit.findView(row, ExpressiveMediaStyleKit.getId(context, "textSpace"));
+        if (gap != null) gap.setVisibility(oneLine ? View.GONE : View.INVISIBLE);
+        View title = ExpressiveMediaStyleKit.findView(row, idTitle);
+        if (title != null && title.getLayoutParams() instanceof ViewGroup.MarginLayoutParams) {
+            ViewGroup.MarginLayoutParams lp = (ViewGroup.MarginLayoutParams) title.getLayoutParams();
+            int bottom = oneLine ? 0 : ExpressiveMediaStyleKit.dp(density, 2f);
+            if (lp.bottomMargin != bottom) {
+                lp.bottomMargin = bottom;
+                title.setLayoutParams(lp);
+            }
+        }
+        View number = ExpressiveMediaStyleKit.findView(row, ExpressiveMediaStyleKit.getId(context, "number"));
+        if (number != null && number.getVisibility() == View.VISIBLE) {
+            int w = ExpressiveMediaStyleKit.dp(density, 45f);
+            setWidth(number, w);
+            View art = ExpressiveMediaStyleKit.findView(row, idArtwork);
+            if (art != null && art.getVisibility() != View.VISIBLE) setWidth(art, w);
+        }
+        ViewGroup.LayoutParams lp = row.getLayoutParams();
+        int h = ExpressiveMediaStyleKit.dp(density, oneLine ? 52f : 60f);
+        row.setMinimumHeight(0);
+        if (lp != null && lp.height != h) {
+            lp.height = h;
+            row.setLayoutParams(lp);
+        }
+    }
+
+    private static void setWidth(View v, int w) {
+        ViewGroup.LayoutParams lp = v.getLayoutParams();
+        if (lp != null && lp.width != w) {
+            lp.width = w;
+            v.setLayoutParams(lp);
+        }
     }
 
     private boolean isSameRowType(int pos, int other) {
@@ -596,10 +638,13 @@ final class ExpressiveDynamicPageController {
 
     void attachAlbumHeader(ExpressiveAlbumHeaderController header) {
         this.albumHeaderRef = new WeakReference<>(header);
+        // The header is bound before it is in the page, so it learns about the page here
+        header.setPageController(this);
     }
 
     void attachArtistHeader(ExpressiveArtistHeaderController header) {
         this.artistHeaderRef = new WeakReference<>(header);
+        header.setPageController(this);
     }
 
     private boolean isMixHeaderChild(View child) {
@@ -971,6 +1016,7 @@ final class ExpressiveDynamicPageController {
                 ExpressiveMediaStyleKit.stylePrimaryPillButton(
                         shuffleBtn, shufflePrimary, activePalette, density, idIcon, idText);
             }
+            joinCiderButtons();
             syncSecondaryButtons();
             if (toolbarBlurView != null && toolbarBlurView.getVisibility() == View.VISIBLE) {
                 float bgFrac = ExpressiveMediaStyleKit.smoothstep(0.52f, 0.94f, lastCollapseFraction);
@@ -988,6 +1034,25 @@ final class ExpressiveDynamicPageController {
             for (View c : extraSecondaryBtns) {
                 styleSecondaryView(c, c.getClass().getName().endsWith(".DownloadSecondaryActionButton"));
             }
+        }
+
+        /** Cider look: Play and Shuffle meet as one joined control. */
+        private void joinCiderButtons() {
+            if (!MaterialYouConfig.isCiderLook() || playBtn == null || shuffleBtn == null) return;
+            boolean play = playBtn.getVisibility() == View.VISIBLE;
+            boolean shuffle = shuffleBtn.getVisibility() == View.VISIBLE;
+            if (shuffleBtn.getLayoutParams() instanceof ViewGroup.MarginLayoutParams) {
+                ViewGroup.MarginLayoutParams lp = (ViewGroup.MarginLayoutParams) shuffleBtn.getLayoutParams();
+                int gap = play ? ExpressiveMediaStyleKit.dp(density, 2f) : 0;
+                if (lp.getMarginStart() != gap) {
+                    lp.setMarginStart(gap);
+                    shuffleBtn.setLayoutParams(lp);
+                }
+            }
+            CiderButtons.style(density, idIcon, idText, playBtn,
+                    CiderButtons.radii(density, true, !shuffle), 0xFFFFFFFF, 0xFF1D120C, false);
+            CiderButtons.style(density, idIcon, idText, shuffleBtn,
+                    CiderButtons.radii(density, !play, true), 0x2BFFFFFF, 0xFFFFFFFF, false);
         }
 
         private void styleSecondaryView(final View btn, final boolean isDownload) {

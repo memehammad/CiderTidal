@@ -21,6 +21,7 @@ import androidx.core.view.ViewCompat;
 
 import java.util.WeakHashMap;
 
+import dev.materialtidal.extension.tidal.playlist.CiderButtons;
 import dev.materialtidal.extension.tidal.playlist.ExpressiveMediaStyleKit;
 import dev.materialtidal.extension.tidal.playlist.ExpressiveMediaStyleKit.ExpressivePalette;
 import dev.materialtidal.extension.tidal.playlist.ExpressiveMediaStyleKit.PaletteTransitionController;
@@ -111,6 +112,20 @@ final class ExpressiveArtistHeaderController {
         if (pageController != null) {
             pageController.attachArtistHeader(controller);
         }
+    }
+
+    private java.lang.ref.WeakReference<ExpressiveDynamicPageController> pageControllerRef;
+
+    void setPageController(ExpressiveDynamicPageController page) {
+        boolean known = pageControllerRef != null && pageControllerRef.get() == page;
+        pageControllerRef = new java.lang.ref.WeakReference<>(page);
+        if (!known) syncPageColor();
+    }
+
+    /** The cover colour runs on below the header, as on the album page. */
+    private void syncPageColor() {
+        ExpressiveDynamicPageController page = pageControllerRef != null ? pageControllerRef.get() : null;
+        if (page != null && MaterialYouConfig.isCiderLook()) page.onHeaderPaletteUpdated(activePalette);
     }
 
     static ExpressiveArtistHeaderController findForItemView(View child) {
@@ -347,6 +362,18 @@ final class ExpressiveArtistHeaderController {
         primaryActionRow.setClipChildren(false);
         primaryActionRow.setClipToPadding(false);
 
+        boolean cider = MaterialYouConfig.isCiderLook();
+        if (cider) {
+            // Cider's joined row: [shuffle | Play | follow]
+            View[] row = {secondPlaybackButton, firstPlaybackButton, followButton};
+            float[] widths = {60f, 123f, 60f};
+            for (int i = 0; i < row.length; i++) {
+                if (row[i] == null) continue;
+                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(widths[i]), dp(52f));
+                if (i > 0) lp.setMarginStart(dp(2f));
+                primaryActionRow.addView(row[i], lp);
+            }
+        } else {
         if (firstPlaybackButton != null) {
             ExpressiveMediaStyleKit.attachSpringPressEffect(firstPlaybackButton);
             primaryActionRow.addView(firstPlaybackButton, new LinearLayout.LayoutParams(0, dp(54f), 1f));
@@ -356,6 +383,7 @@ final class ExpressiveArtistHeaderController {
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, dp(54f), 1f);
             lp.setMarginStart(dp(12f));
             primaryActionRow.addView(secondPlaybackButton, lp);
+        }
         }
 
         LinearLayout.LayoutParams primaryLp = new LinearLayout.LayoutParams(
@@ -374,7 +402,7 @@ final class ExpressiveArtistHeaderController {
 
         View[] secBtns = new View[]{followButton, mixButton, creditsButton, editButton, shareButton};
         for (View btn : secBtns) {
-            if (btn == null) {
+            if (btn == null || (cider && btn == followButton)) {
                 continue;
             }
             btn.setMinimumWidth(0);
@@ -493,6 +521,7 @@ final class ExpressiveArtistHeaderController {
         styleContributorRolesChip();
         syncPrimaryButtons();
         syncSecondaryButtons();
+        syncPageColor();
     }
 
     private void styleContributorRolesChip() {
@@ -528,7 +557,7 @@ final class ExpressiveArtistHeaderController {
 
         if (secondPlaybackButton != null && secondPlaybackButton.getLayoutParams() instanceof LinearLayout.LayoutParams) {
             LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) secondPlaybackButton.getLayoutParams();
-            int targetMargin = firstVisible ? dp(12f) : 0;
+            int targetMargin = firstVisible && !MaterialYouConfig.isCiderLook() ? dp(12f) : 0;
             if (lp.getMarginStart() != targetMargin) {
                 lp.setMarginStart(targetMargin);
                 secondPlaybackButton.setLayoutParams(lp);
@@ -539,13 +568,36 @@ final class ExpressiveArtistHeaderController {
                 firstPlaybackButton, true, activePalette, density, idIcon, idText);
         ExpressiveMediaStyleKit.stylePrimaryPillButton(
                 secondPlaybackButton, !firstVisible, activePalette, density, idIcon, idText);
+        styleCiderButtons();
+    }
+
+    private void styleCiderButtons() {
+        if (!MaterialYouConfig.isCiderLook()) return;
+        try {
+            boolean first = isShown(firstPlaybackButton);
+            boolean second = isShown(secondPlaybackButton);
+            boolean follow = isShown(followButton);
+            CiderButtons.style(density, idIcon, idText, secondPlaybackButton,
+                    CiderButtons.radii(density, true, !first && !follow), 0x2BFFFFFF, 0xFFFFFFFF, true);
+            CiderButtons.style(density, idIcon, idText, firstPlaybackButton,
+                    CiderButtons.radii(density, !second, !follow), 0xFFFFFFFF, 0xFF1D120C, false);
+            CiderButtons.style(density, idIcon, idText, followButton,
+                    CiderButtons.radii(density, !first && !second, true), 0x2BFFFFFF, 0xFFFFFFFF, true);
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private static boolean isShown(View v) {
+        return v != null && v.getVisibility() == View.VISIBLE;
     }
 
     private void syncSecondaryButtons() {
         if (destroyed) {
             return;
         }
-        View[] all = new View[]{followButton, mixButton, creditsButton, editButton, shareButton};
+        View[] all = MaterialYouConfig.isCiderLook()
+                ? new View[]{mixButton, creditsButton, editButton, shareButton}
+                : new View[]{followButton, mixButton, creditsButton, editButton, shareButton};
         ExpressiveMediaStyleKit.styleConnectedSecondaryBar(
                 secondaryActionRow,
                 all,
@@ -560,6 +612,7 @@ final class ExpressiveArtistHeaderController {
                 idDlProgressBar,
                 idDlText
         );
+        styleCiderButtons();
     }
 
     private void updateForegroundColumnPadding(boolean heroFade) {
