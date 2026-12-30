@@ -135,6 +135,9 @@ public final class PatchSettingsBottomSheet {
             PatchSettingsPrefs.OPT_CIDER_DOCK_SIDE,
             PatchSettingsPrefs.OPT_CIDER_DOCK_ADAPTIVE,
             PatchSettingsPrefs.OPT_CIDER_COVER_FADE,
+            PatchSettingsPrefs.OPT_CIDER_HOME_TITLES,
+            PatchSettingsPrefs.OPT_CIDER_HOME_ORDER,
+            PatchSettingsPrefs.OPT_CIDER_HOME_CHIPS,
             PatchSettingsPrefs.OPT_PLAYER_COLOR_STYLE,
             PatchSettingsPrefs.OPT_PLAYER_COVER_SWIPE,
             PatchSettingsPrefs.OPT_PLAYER_SQUIGGLY_SEEKBAR,
@@ -1217,6 +1220,39 @@ public final class PatchSettingsBottomSheet {
                     v -> PatchSettingsPrefs.setInt(PatchSettingsPrefs.OPT_CIDER_COLORS, v),
                     RELOAD_ACTIVITY,
                     false
+            ));
+            ciderGroup.add(createToggleRow(
+                    PatchSettingsIcons.ICON_PALETTE,
+                    de ? "Startseite: Titel auf den Covern" : "Home: titles on the covers",
+                    de ? "Hohe Karten für Mixe, zuletzt gespielt als Reihe"
+                            : "Tall cards for mixes, recently played as a row",
+                    () -> PatchSettingsPrefs.getBoolean(PatchSettingsPrefs.OPT_CIDER_HOME_TITLES, true),
+                    v -> PatchSettingsPrefs.setBoolean(PatchSettingsPrefs.OPT_CIDER_HOME_TITLES, v),
+                    RELOAD_ACTIVITY,
+                    false,
+                    null
+            ));
+            ciderGroup.add(createToggleRow(
+                    PatchSettingsIcons.ICON_PALETTE,
+                    de ? "Startseite: Mixe zuerst" : "Home: mixes first",
+                    de ? "Danach zuletzt gespielt, dann der Rest"
+                            : "Then recently played, then the rest",
+                    () -> PatchSettingsPrefs.getBoolean(PatchSettingsPrefs.OPT_CIDER_HOME_ORDER, true),
+                    v -> PatchSettingsPrefs.setBoolean(PatchSettingsPrefs.OPT_CIDER_HOME_ORDER, v),
+                    RELOAD_ACTIVITY,
+                    false,
+                    null
+            ));
+            ciderGroup.add(createToggleRow(
+                    PatchSettingsIcons.ICON_PALETTE,
+                    de ? "Startseite: Filter anzeigen" : "Home: filter chips",
+                    de ? "Für dich, Staff Picks, Uploads (Cider hat keine)"
+                            : "For you, Staff Picks, Uploads (Cider has none)",
+                    () -> MaterialYouConfig.isCiderHomeChips(),
+                    v -> PatchSettingsPrefs.setBoolean(PatchSettingsPrefs.OPT_CIDER_HOME_CHIPS, v),
+                    RELOAD_ACTIVITY,
+                    false,
+                    null
             ));
             ciderGroup.add(createToggleRow(
                     PatchSettingsIcons.ICON_PALETTE,

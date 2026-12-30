@@ -101,6 +101,8 @@ public final class ExpressiveHomeTopBlurDrawAdapter {
             lastPillFraction = 1f - smoothstep(0.05f, 0.5f, expandedFrac);
             lastStatusBarPx = statusBarPx;
         }
+        // Reaches below the title pill, so covers fade out behind it instead of running under it
+        visibleTopBarPx = Math.max(visibleTopBarPx, 48f * safeDensity * lastPillFraction);
         float featherPx = (32f - 8f * expandedFrac) * safeDensity;
         int blurH = Math.min(totalH, Math.max(1, Math.round(statusBarPx + visibleTopBarPx + featherPx)));
         lastBlurHeightPx = blurH;

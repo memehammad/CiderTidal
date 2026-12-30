@@ -250,3 +250,71 @@ internal object ListItemCellFingerprint : Fingerprint(
         string("com.tidal.android.catalogue.ui.composables.ListItemCell (ListItemCell.kt:106)"),
     ),
 )
+
+internal object CoreGridItemCellFingerprint : Fingerprint(
+    returnType = "V",
+    filters = listOf(
+        string("com.tidal.android.catalogue.ui.composables.CoreGridItemCell (GridItemCell.kt:537)"),
+    ),
+)
+
+internal object MixGridItemCellFingerprint : Fingerprint(
+    returnType = "V",
+    filters = listOf(
+        string("com.tidal.android.catalogue.ui.composables.MixGridItemCell (GridItemCell.kt:308)"),
+    ),
+)
+
+internal object ArtistGridItemCellFingerprint : Fingerprint(
+    returnType = "V",
+    filters = listOf(
+        string("com.tidal.android.catalogue.ui.composables.ArtistGridItemCell (GridItemCell.kt:283)"),
+    ),
+)
+
+internal object GridItemCellWidthFingerprint : Fingerprint(
+    returnType = "F",
+    filters = listOf(
+        string("com.tidal.android.catalogue.ui.composables.GridItemCell.getWidth (GridItemCell.kt:120)"),
+    ),
+)
+
+internal object HorizontalListLazyRowFingerprint : Fingerprint(
+    returnType = "V",
+    filters = listOf(
+        string("com.tidal.android.dynamicpages.ui.composables.horizontallist.HorizontalListLazyRow (HorizontalLazyRow.kt:36)"),
+    ),
+)
+
+internal object HorizontalListModuleRowFingerprint : Fingerprint(
+    returnType = "V",
+    filters = listOf(
+        string("com.tidal.android.dynamicpages.ui.composables.horizontallist.HorizontalListModuleRow (HorizontalListModuleRow.kt:10)"),
+    ),
+)
+
+internal object CompactGridCardModuleRowFingerprint : Fingerprint(
+    returnType = "V",
+    filters = listOf(
+        string("com.tidal.android.dynamicpages.ui.composables.compactgridcard.CompactGridCardModuleRow (CompactGridCardModuleRow.kt:40)"),
+    ),
+)
+
+internal object HomeModuleItemsFingerprint : Fingerprint(
+    returnType = "Ljava/lang/Object;",
+    filters = listOf(
+        string("com.tidal.android.feature.home.ui.composables.moduleItems.<anonymous> (HomeScreenScrollableContent.kt:159)"),
+    ),
+)
+
+internal object VibePickerRowFingerprint : Fingerprint(
+    returnType = "V",
+    filters = listOf(
+        string("com.tidal.android.feature.home.ui.composables.vibepicker.VibePickerRow (VibePickerRow.kt:33)"),
+    ),
+)
+
+internal object HomeScreenUpdateFingerprint : Fingerprint(
+    definingClass = "Lcom/tidal/android/feature/home/ui/HomeScreenViewModel\$collectHomeScreenUpdate\$2;",
+    name = "invokeSuspend",
+)

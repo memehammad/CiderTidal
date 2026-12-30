@@ -152,8 +152,11 @@ public final class PatchSettingsPrefs {
     public static final int OPT_CIDER_DOCK_SIDE = 106;
     public static final int OPT_CIDER_DOCK_ADAPTIVE = 107;
     public static final int OPT_CIDER_COVER_FADE = 108;
+    public static final int OPT_CIDER_HOME_TITLES = 109;
+    public static final int OPT_CIDER_HOME_ORDER = 110;
+    public static final int OPT_CIDER_HOME_CHIPS = 111;
 
-    public static final int OPT_COUNT = 109;
+    public static final int OPT_COUNT = 112;
 
     private static final int TYPE_NONE = 0;
     private static final int TYPE_BOOL = 1;
@@ -272,6 +275,9 @@ public final class PatchSettingsPrefs {
             "cider_dock_side",
             "cider_dock_adaptive",
             "cider_cover_fade",
+            "cider_home_titles",
+            "cider_home_order",
+            "cider_home_chips",
     };
 
     private static final int[] KEY_TYPES = new int[]{
@@ -384,6 +390,9 @@ public final class PatchSettingsPrefs {
             TYPE_INT,    // 106 cider_dock_side
             TYPE_BOOL,   // 107 cider_dock_adaptive
             TYPE_INT,    // 108 cider_cover_fade
+            TYPE_BOOL,   // 109 cider_home_titles
+            TYPE_BOOL,   // 110 cider_home_order
+            TYPE_BOOL,   // 111 cider_home_chips
     };
 
     private static final class OverrideSnapshot {

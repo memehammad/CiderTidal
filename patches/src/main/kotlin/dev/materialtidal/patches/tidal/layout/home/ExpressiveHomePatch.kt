@@ -28,9 +28,11 @@ import com.android.tools.smali.dexlib2.iface.instruction.ThreeRegisterInstructio
 import com.android.tools.smali.dexlib2.iface.instruction.TwoRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.reference.FieldReference
 import com.android.tools.smali.dexlib2.iface.reference.MethodReference
+import com.android.tools.smali.dexlib2.iface.reference.TypeReference
 import com.android.tools.smali.dexlib2.immutable.ImmutableMethod
 import com.android.tools.smali.dexlib2.immutable.ImmutableMethodParameter
 import dev.materialtidal.patches.shared.COMPATIBILITY_TIDAL
+import dev.materialtidal.patches.shared.CIDER_HOME_CLASS
 import dev.materialtidal.patches.shared.EXPRESSIVE_COMPOSE_COVER_DRAW_ADAPTER_CLASS
 import dev.materialtidal.patches.shared.EXPRESSIVE_COVER_SHAPE_VIEWS_CLASS
 import dev.materialtidal.patches.shared.EXPRESSIVE_HOME_BRIDGE_CLASS
@@ -2354,6 +2356,184 @@ val expressiveHomePatch = patch(
         }
         ListItemCellFingerprint.matchSingle().method.stripBorderCalls("ListItemCell")
 
+        // Hook T: Cider's Home. Order of the sections, list to cover row, titles on the covers, spacing.
+        val ciderHomeClass = mutableClassDefBy(CIDER_HOME_CLASS)
+        fun String.javaName() = removePrefix("L").removeSuffix(";").replace('/', '.')
+        fun setCiderType(methodName: String, type: String) {
+            ciderHomeClass.methods.single { it.name == methodName }.addInstructions(
+                0,
+                """
+                    const-string v0, "${type.javaName()}"
+                    return-object v0
+                """,
+            )
+        }
+        fun MutableMethod.callIndex(owner: String, name: String): Int = instructions.indexOfFirst { insn ->
+            ((insn as? ReferenceInstruction)?.reference as? MethodReference)?.let {
+                it.definingClass == owner && it.name == name
+            } == true
+        }.also { if (it < 0) throw PatchException("Could not find $owner->$name in ${this.definingClass}.${this.name}") }
+
+        setCiderType("rowType", HorizontalListModuleRowFingerprint.matchSingle().method.parameterTypes[1].toString())
+        setCiderType("listType", CompactGridCardModuleRowFingerprint.matchSingle().method.parameterTypes[1].toString())
+        setCiderType("mixType", MixGridItemCellFingerprint.matchSingle().method.parameterTypes[2].toString())
+
+        // What a section is drawn as
+        HomeModuleItemsFingerprint.matchSingle().method.let { m ->
+            val getIdx = m.callIndex("Ljava/util/List;", "get")
+            val cast = m.getInstruction(getIdx + 2)
+            if (cast.opcode != Opcode.CHECK_CAST) {
+                throw PatchException("Expected check-cast after List.get in moduleItems")
+            }
+            val reg = (cast as OneRegisterInstruction).registerA
+            val moduleType = ((cast as ReferenceInstruction).reference as TypeReference).type
+            m.addInstructions(
+                getIdx + 3,
+                """
+                    invoke-static/range { v$reg .. v$reg }, $CIDER_HOME_CLASS->show(Ljava/lang/Object;)Ljava/lang/Object;
+                    move-result-object v$reg
+                    check-cast v$reg, $moduleType
+                """,
+            )
+        }
+
+        // Order of the sections, wherever TIDAL builds the page state
+        HomeUiStateSuccessInitFingerprint.matchSingle().method.let { m ->
+            val listType = m.parameterTypes[1].toString()
+            val toList = HomeScreenUpdateFingerprint.matchSingle().method.instructions.firstNotNullOfOrNull { insn ->
+                if (insn.opcode != Opcode.INVOKE_STATIC) return@firstNotNullOfOrNull null
+                ((insn as? ReferenceInstruction)?.reference as? MethodReference)?.takeIf {
+                    it.returnType == listType && it.parameterTypes.map(CharSequence::toString) == listOf("Ljava/lang/Iterable;")
+                }
+            } ?: throw PatchException("Could not find the list builder of Home")
+            val iputIdx = m.instructions.indexOfFirst { insn ->
+                insn.opcode == Opcode.IPUT_OBJECT &&
+                    ((insn as ReferenceInstruction).reference as FieldReference).type == listType
+            }
+            if (iputIdx < 0) throw PatchException("Could not find the module list in Home's state")
+            val reg = (m.getInstruction(iputIdx) as TwoRegisterInstruction).registerA
+            m.addInstructions(
+                iputIdx,
+                """
+                    invoke-static { v$reg }, $CIDER_HOME_CLASS->order(Ljava/lang/Object;)Ljava/lang/Iterable;
+                    move-result-object v$reg
+                    invoke-static { v$reg }, ${toList.definingClass}->${toList.name}(Ljava/lang/Iterable;)$listType
+                    move-result-object v$reg
+                """,
+            )
+        }
+
+        // Cards: text on the picture
+        val coreCell = CoreGridItemCellFingerprint.matchSingle().method
+        coreCell.let { m ->
+            val alphaIdx = m.callIndex("Landroidx/compose/ui/draw/AlphaKt;", "alpha")
+            val alphaCall = m.getInstruction(alphaIdx) as FiveRegisterInstruction
+            val modReg = alphaCall.registerC
+            val markReg = alphaCall.registerD
+            val alphaOut = (m.getInstruction(alphaIdx + 1) as OneRegisterInstruction).registerA
+
+            val spacerIdx = m.callIndex("Landroidx/compose/foundation/layout/SpacerKt;", "Spacer")
+            val spacerReg = (m.getInstruction(spacerIdx) as FiveRegisterInstruction).registerC
+            m.addInstructions(
+                spacerIdx,
+                """
+                    invoke-static { v$spacerReg, v$markReg }, $CIDER_HOME_CLASS->shade(Ljava/lang/Object;F)Ljava/lang/Object;
+                    move-result-object v$spacerReg
+                    check-cast v$spacerReg, Landroidx/compose/ui/Modifier;
+                """,
+            )
+            val policyIdx = m.callIndex("Landroidx/compose/foundation/layout/ColumnKt;", "columnMeasurePolicy")
+            val policyReg = (m.getInstruction(policyIdx + 1) as OneRegisterInstruction).registerA
+            m.addInstructions(
+                policyIdx + 2,
+                """
+                    invoke-static { v$policyReg, v$markReg }, $CIDER_HOME_CLASS->policy(Ljava/lang/Object;F)Ljava/lang/Object;
+                    move-result-object v$policyReg
+                    check-cast v$policyReg, Landroidx/compose/ui/layout/MeasurePolicy;
+                """,
+            )
+            m.addInstructions(alphaIdx + 2, "check-cast v$alphaOut, Landroidx/compose/ui/Modifier;")
+            m.replaceInstruction(
+                alphaIdx,
+                "invoke-static { v$modReg, v$markReg }, $CIDER_HOME_CLASS->alpha(Ljava/lang/Object;F)Ljava/lang/Object;",
+            )
+        }
+
+        // Mixes are tall cards, artists stay round with their name below
+        MixGridItemCellFingerprint.matchSingle().method.let { m ->
+            val idx = m.callIndex(coreCell.definingClass, coreCell.name)
+            val alphaReg = (m.getInstruction(idx) as RegisterRangeInstruction).startRegister + 1
+            m.addInstructions(
+                idx,
+                """
+                    invoke-static/range { v$alphaReg .. v$alphaReg }, $CIDER_HOME_CLASS->markTall(F)F
+                    move-result v$alphaReg
+                """,
+            )
+        }
+        ArtistGridItemCellFingerprint.matchSingle().method.let { m ->
+            val idx = m.callIndex(coreCell.definingClass, coreCell.name)
+            val range = m.getInstruction(idx) as RegisterRangeInstruction
+            val alphaReg = range.startRegister + 1
+            val defaultsReg = range.startRegister + range.registerCount - 1
+            m.addInstructions(
+                idx,
+                """
+                    invoke-static {}, $CIDER_HOME_CLASS->plainMark()F
+                    move-result v$alphaReg
+                    const/16 v$defaultsReg, 0x0
+                """,
+            )
+        }
+
+        // Sizes and spacing
+        GridItemCellWidthFingerprint.matchSingle().method.let { m ->
+            val returns = m.instructions.withIndex().filter { it.value.opcode == Opcode.RETURN }.map { it.index }
+            for (idx in returns.sortedDescending()) {
+                val reg = (m.getInstruction(idx) as OneRegisterInstruction).registerA
+                m.replaceInstruction(
+                    idx,
+                    "invoke-static/range { v$reg .. v$reg }, $CIDER_HOME_CLASS->cardWidth(F)F",
+                )
+                m.addInstructions(
+                    idx + 1,
+                    """
+                        move-result v$reg
+                        return v$reg
+                    """,
+                )
+            }
+        }
+        HorizontalListLazyRowFingerprint.matchSingle().method.let { m ->
+            val idx = m.instructions.indexOfFirst { insn ->
+                ((insn as? ReferenceInstruction)?.reference as? MethodReference)?.let {
+                    it.definingClass == "Landroidx/compose/foundation/layout/SizeKt;" &&
+                        it.name.startsWith("heightIn-") && it.name.endsWith("\$default")
+                } == true
+            }
+            if (idx < 0) throw PatchException("Could not find heightIn in HorizontalListLazyRow")
+            val reg = (m.getInstruction(idx) as FiveRegisterInstruction).registerD
+            m.addInstructions(
+                idx,
+                """
+                    invoke-static { v$reg }, $CIDER_HOME_CLASS->rowMinHeight(F)F
+                    move-result v$reg
+                """,
+            )
+        }
+        HomeScreenScrollableContentLazyColumnFingerprint.matchSingle().method.let { m ->
+            val idx = m.callIndex("Landroidx/compose/foundation/layout/Arrangement;", "spacedBy-0680j_4")
+            val reg = (m.getInstruction(idx) as FiveRegisterInstruction).registerD
+            m.addInstructions(
+                idx,
+                """
+                    invoke-static { v$reg }, $CIDER_HOME_CLASS->sectionGap(F)F
+                    move-result v$reg
+                """,
+            )
+        }
+        VibePickerRowFingerprint.matchSingle().method.addEarlyHideGuard("shouldHideVibeChips")
+
         // Hook S: Compose SquareArtwork — clip all song, playlist, album & mix covers to M3 Expressive shapes
         //         and smoothly spin & morph currently playing covers via DrawModifierKt.drawWithContent.
         SquareArtworkFingerprint.matchSingle().method.let { m ->
@@ -2378,6 +2558,8 @@ val expressiveHomePatch = patch(
                 callIdx,
                 """
                     invoke-static { v$modReg, v$loaderReg, v$keyReg }, $EXPRESSIVE_HOME_BRIDGE_CLASS->applyExpressiveSquareArtworkModifier(Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;
+                    move-result-object v$modReg
+                    invoke-static { v$modReg }, $CIDER_HOME_CLASS->artwork(Ljava/lang/Object;)Ljava/lang/Object;
                     move-result-object v$modReg
                     check-cast v$modReg, Landroidx/compose/ui/Modifier;
                 """.trimIndent(),

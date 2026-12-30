@@ -396,6 +396,21 @@ public final class MaterialYouConfig {
         return PatchSettingsPrefs.getBoolean(PatchSettingsPrefs.OPT_CIDER_PAGES, true);
     }
 
+    /** Home: titles on the covers, tall cards for the mixes, "Recently played" as a row. */
+    public static boolean isCiderHomeTitles() {
+        return isCiderLook() && PatchSettingsPrefs.getBoolean(PatchSettingsPrefs.OPT_CIDER_HOME_TITLES, true);
+    }
+
+    /** Home: mixes first, then "Recently played", then the rest. */
+    public static boolean isCiderHomeOrder() {
+        return isCiderLook() && PatchSettingsPrefs.getBoolean(PatchSettingsPrefs.OPT_CIDER_HOME_ORDER, true);
+    }
+
+    /** TIDAL's filter chips at the top of Home; Cider has none. */
+    public static boolean isCiderHomeChips() {
+        return PatchSettingsPrefs.getBoolean(PatchSettingsPrefs.OPT_CIDER_HOME_CHIPS, false);
+    }
+
     /** Download / info / share row under Cider album headers (Cider itself hides it). */
     public static boolean isCiderAlbumActionsEnabled() {
         return PatchSettingsPrefs.getBoolean(PatchSettingsPrefs.OPT_CIDER_ALBUM_ACTIONS, false);

@@ -24,6 +24,7 @@ internal const val EXPRESSIVE_FACTORY_CLASS = "Ldev/materialtidal/extension/tida
 internal const val EXPRESSIVE_PLAYER_BRIDGE_CLASS = "Ldev/materialtidal/extension/tidal/player/ExpressivePlayerBridge;"
 internal const val SONG_WAVEFORM_BRIDGE_CLASS = "Ldev/materialtidal/extension/tidal/player/waveform/SongWaveformBridge;"
 internal const val EXPRESSIVE_HOME_BRIDGE_CLASS = "Ldev/materialtidal/extension/tidal/home/ExpressiveHomeBridge;"
+internal const val CIDER_HOME_CLASS = "Ldev/materialtidal/extension/tidal/home/CiderHome;"
 internal const val EXPRESSIVE_HOME_TOP_BLUR_DRAW_ADAPTER_CLASS = "Ldev/materialtidal/extension/tidal/home/ExpressiveHomeTopBlurDrawAdapter;"
 internal const val EXPRESSIVE_COMPOSE_COVER_DRAW_ADAPTER_CLASS = "Ldev/materialtidal/extension/tidal/home/ExpressiveComposeCoverDrawAdapter;"
 internal const val EXPRESSIVE_COVER_SHAPE_VIEWS_CLASS = "Ldev/materialtidal/extension/tidal/navbar/ExpressiveCoverShapeViews;"

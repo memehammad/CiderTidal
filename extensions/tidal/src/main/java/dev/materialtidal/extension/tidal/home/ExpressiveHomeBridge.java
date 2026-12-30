@@ -567,6 +567,10 @@ public final class ExpressiveHomeBridge {
         return MaterialYouConfig.isHideHomePromoModules();
     }
 
+    public static boolean shouldHideVibeChips() {
+        return MaterialYouConfig.isCiderLook() && !MaterialYouConfig.isCiderHomeChips();
+    }
+
     public static boolean shouldHideMerchModules() {
         return MaterialYouConfig.isHideHomeMerchModules();
     }
