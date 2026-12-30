@@ -459,16 +459,20 @@ public final class ExpressiveMiniPlayerView extends View {
             return;
         }
         long now = SystemClock.uptimeMillis();
-        float dt = Math.min(0.032f, Math.max(0.004f, (now - lastFrameMs) / 1000f));
+        float realDt = Math.min(0.5f, Math.max(0.004f, (now - lastFrameMs) / 1000f));
+        float dt = Math.min(0.032f, realDt);
         lastFrameMs = now;
 
         boolean settled = true;
 
         // 1. Entrance spring
         if (enterProgress < 1f || Math.abs(enterVel) > 0.005f) {
-            float[] eRes = stepSpring(enterProgress, enterVel, 1f, 340f, 0.72f, dt);
-            enterProgress = Math.max(0f, Math.min(1.06f, eRes[0]));
-            enterVel = eRes[1];
+            // Real time in small steps: slow frames must not keep the card invisible
+            for (float left = realDt; left > 0.0005f; left -= 0.016f) {
+                float[] eRes = stepSpring(enterProgress, enterVel, 1f, 340f, 0.72f, Math.min(0.016f, left));
+                enterProgress = Math.max(0f, Math.min(1.06f, eRes[0]));
+                enterVel = eRes[1];
+            }
             if (isSettled(enterProgress, enterVel, 1f)) {
                 enterProgress = 1f;
                 enterVel = 0f;
