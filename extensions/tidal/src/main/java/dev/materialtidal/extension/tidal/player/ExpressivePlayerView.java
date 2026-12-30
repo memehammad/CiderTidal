@@ -4683,6 +4683,24 @@ public final class ExpressivePlayerView extends View {
     private boolean ciderBarPull;
     private boolean ciderBarPullFired;
     private float ciderBarDownY;
+    private float ciderBarLastY;
+    private long ciderBarLastT;
+    private float ciderBarVel;
+    private float ciderBarOffset;
+    private android.animation.ValueAnimator ciderBarAnim;
+
+    private void animateCiderBarBack() {
+        if (ciderBarAnim != null) ciderBarAnim.cancel();
+        if (ciderBarOffset <= 0.5f) { ciderBarOffset = 0f; return; }
+        ciderBarAnim = android.animation.ValueAnimator.ofFloat(ciderBarOffset, 0f);
+        ciderBarAnim.setDuration(320);
+        ciderBarAnim.setInterpolator(new android.view.animation.OvershootInterpolator(0.8f));
+        ciderBarAnim.addUpdateListener(an -> {
+            ciderBarOffset = (float) an.getAnimatedValue();
+            invalidate();
+        });
+        ciderBarAnim.start();
+    }
     private Bitmap ciderSoftBitmap;
     private Bitmap ciderSoftSource;
     private final Paint ciderSoftPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
@@ -4907,16 +4925,41 @@ public final class ExpressivePlayerView extends View {
                 // past its edge, so the art seems to melt into the rest of the screen like Cider's.
                 float np = 1f - lr;
                 if (np > 0.004f) {
-                    ciderSoftPaint.setAlpha(Math.round(255f * a * np));
+                    int al = Math.round(255f * a * np);
+                    Bitmap strong = ciderStrongArt();
+                    ciderSoftPaint.setAlpha(al);
                     canvas.drawBitmap(soft, null, coverRect, ciderSoftPaint);
-                    if (!ciderLandscape && coverRect.top > 0.5f) {
-                        // Strip above the artwork (status bar): mirrored soft art, darkened below
+                    if (!ciderLandscape && coverRect.top > 0.5f && strong != null) {
+                        // Strip above the artwork: heavily blurred colour only, mirrored upward
                         canvas.save();
                         canvas.scale(1f, -1f, 0f, coverRect.top);
-                        bgDrawRect.set(coverRect.left, coverRect.top, coverRect.right, coverRect.top + coverRect.top * 3f);
-                        canvas.drawBitmap(soft, null, bgDrawRect, ciderSoftPaint);
+                        bgDrawRect.set(coverRect.left - 24f * density, coverRect.top,
+                                coverRect.right + 24f * density, coverRect.top + coverRect.height());
+                        ciderSoftPaint.setAlpha(al);
+                        canvas.drawBitmap(strong, null, bgDrawRect, ciderSoftPaint);
                         canvas.restore();
+                        // Same melt as below: soft reflection fading out upward
+                        float my = coverRect.top;
+                        ciderBgRect2.set(coverRect.left, my - coverRect.height(), coverRect.right, my);
+                        drawCiderFadedMirror(canvas, soft, ciderBgRect2, my, true,
+                                my - Math.min(my, 110f * density), my, 0, 255, al);
                     }
+                    if (!ciderLandscape && strong != null) {
+                        // Below the artwork: soft reflection that dissolves into the heavy blur
+                        float mirrorY = coverRect.bottom;
+                        float spanH = Math.max(h - mirrorY, coverRect.height()) + 2f * density;
+                        bgDrawRect.set(coverRect.left, mirrorY - spanH, coverRect.right, mirrorY);
+                        canvas.save();
+                        canvas.scale(1f, -1f, 0f, mirrorY);
+                        ciderSoftPaint.setAlpha(al);
+                        canvas.drawBitmap(strong, null, bgDrawRect, ciderSoftPaint);
+                        canvas.restore();
+                        ciderBgRect2.set(coverRect.left, mirrorY, coverRect.right, mirrorY + spanH);
+                        drawCiderFadedMirror(canvas, soft, ciderBgRect2, mirrorY, true,
+                                mirrorY, mirrorY + 150f * density, 255, 0, al);
+                        soft = null;
+                    }
+                    if (soft != null) {
                     canvas.save();
                     if (ciderLandscape) {
                         float mirrorX = coverRect.right;
@@ -4931,6 +4974,7 @@ public final class ExpressivePlayerView extends View {
                     }
                     canvas.drawBitmap(soft, null, bgDrawRect, ciderSoftPaint);
                     canvas.restore();
+                    }
                 }
                 fullBlur = lr;
             } else if (backdrop == MaterialYouConfig.CIDER_BACKDROP_TINT) {
@@ -5083,22 +5127,67 @@ public final class ExpressivePlayerView extends View {
     private Bitmap ciderFallbackBlur;
     private Bitmap ciderFallbackBlurSource;
 
-    /** Cover shrunk to a few pixels; drawn back up with filtering it blurs but keeps its shapes. */
+    private Bitmap ciderStrongBitmap;
+
+    /** Cover with a smooth medium blur (3-pass box ~ gaussian), shapes still readable. */
     private Bitmap ciderSoftArt() {
         Bitmap src = currentCoverBitmap;
         if (src == null || src.isRecycled()) return ciderSoftBitmap;
         if (src != ciderSoftSource || ciderSoftBitmap == null || ciderSoftBitmap.isRecycled()) {
             ciderSoftSource = src;
-            try {
-                Bitmap small = Bitmap.createScaledBitmap(src, 48, 48, true);
-                Bitmap tiny = Bitmap.createScaledBitmap(small, 20, 20, true);
-                Bitmap mid = Bitmap.createScaledBitmap(tiny, 60, 60, true);
-                ciderSoftBitmap = Bitmap.createScaledBitmap(mid, 180, 180, true);
-            } catch (Throwable t) {
-                ciderSoftBitmap = null;
-            }
+            ciderSoftBitmap = ciderGaussian(src, 96, 4);
+            ciderStrongBitmap = ciderGaussian(src, 64, 9);
         }
         return ciderSoftBitmap;
+    }
+
+    /** Very heavy blur: only colour fields remain. Used above the artwork and far below it. */
+    private Bitmap ciderStrongArt() {
+        ciderSoftArt();
+        return ciderStrongBitmap;
+    }
+
+    private static Bitmap ciderGaussian(Bitmap src, int size, int radius) {
+        try {
+            Bitmap scaled = Bitmap.createScaledBitmap(src, size, size, true);
+            Bitmap out = scaled.copy(Bitmap.Config.ARGB_8888, true);
+            int[] px = new int[size * size];
+            int[] tmp = new int[size * size];
+            out.getPixels(px, 0, size, 0, 0, size, size);
+            for (int pass = 0; pass < 3; pass++) {
+                boxBlurHorizontal(px, tmp, size, size, radius);
+                boxBlurVertical(tmp, px, size, size, radius);
+            }
+            out.setPixels(px, 0, size, 0, 0, size, size);
+            return out;
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
+    private final Paint ciderMaskPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final RectF ciderBgRect2 = new RectF();
+    private final RectF ciderBgRect3 = new RectF();
+
+    /** Draws bmp into dst, mirrored about mirror line, fading in with a vertical gradient (alphaTop -> alphaBot). */
+    private void drawCiderFadedMirror(Canvas canvas, Bitmap bmp, RectF dst, float mirrorY, boolean flip,
+                                      float gradTop, float gradBot, int aTop, int aBot, int alpha) {
+        float dl = dst.left, dt = dst.top, dr = dst.right, db = dst.bottom;
+        int sc = canvas.saveLayer(dl, dt, dr, db, null);
+        canvas.save();
+        if (flip) canvas.scale(1f, -1f, 0f, mirrorY);
+        if (flip) ciderBgRect3.set(dl, 2f * mirrorY - db, dr, 2f * mirrorY - dt);
+        else ciderBgRect3.set(dl, dt, dr, db);
+        ciderSoftPaint.setAlpha(alpha);
+        canvas.drawBitmap(bmp, null, ciderBgRect3, ciderSoftPaint);
+        canvas.restore();
+        ciderMaskPaint.setXfermode(new android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.DST_IN));
+        ciderMaskPaint.setShader(new android.graphics.LinearGradient(0f, gradTop, 0f, gradBot,
+                (aTop << 24) | 0xFFFFFF, (aBot << 24) | 0xFFFFFF, android.graphics.Shader.TileMode.CLAMP));
+        canvas.drawRect(dl, dt, dr, db, ciderMaskPaint);
+        ciderMaskPaint.setShader(null);
+        ciderMaskPaint.setXfermode(null);
+        canvas.restoreToCount(sc);
     }
 
     /** Blurred artwork for the reflection; builds one from the cover when no blur is cached yet. */
@@ -6778,7 +6867,24 @@ public final class ExpressivePlayerView extends View {
 
     private void drawBottomCapsule(Canvas canvas) {
         if (isCiderMode()) {
-            drawCiderBottomBar(canvas);
+            float off = ciderLandscape ? 0f : ciderBarOffset;
+            if (off > 0.5f) {
+                canvas.save();
+                canvas.translate(0f, -off * 0.55f);
+                drawCiderBottomBar(canvas);
+                canvas.restore();
+                // Grabber stretches as it is pulled
+                float k = Math.min(1f, off / (90f * density));
+                float hw = (18f + 14f * k) * density;
+                float cy = bottomCapsuleRect.top - off * 0.55f - 6f * density;
+                ciderRect.set(bottomCapsuleRect.centerX() - hw, cy - 2.5f * density,
+                        bottomCapsuleRect.centerX() + hw, cy + 2.5f * density);
+                fillPaint.setStyle(Paint.Style.FILL);
+                fillPaint.setColor(MaterialYouColorEngine.withAlpha(0xFFFFFFFF, Math.round(0x60 + 0x9F * k)));
+                canvas.drawRoundRect(ciderRect, 2.5f * density, 2.5f * density, fillPaint);
+            } else {
+                drawCiderBottomBar(canvas);
+            }
             return;
         }
         // Outer floating capsule frame
@@ -7957,19 +8063,43 @@ public final class ExpressivePlayerView extends View {
                 ciderBarPullFired = false;
                 ciderBarDownY = y;
                 if (ciderBarPull && getParent() != null) getParent().requestDisallowInterceptTouchEvent(true);
+                ciderBarLastY = y;
+                ciderBarLastT = event.getEventTime();
+                ciderBarVel = 0f;
             } else if (ciderBarPull && !ciderBarPullFired && am == MotionEvent.ACTION_MOVE
-                    && ciderBarDownY - y > 26f * density) {
+                    && ciderBarDownY - y > 10f * density) {
+                // Start dragging: the bar now follows the finger
                 ciderBarPullFired = true;
                 activeHitTarget = HIT_NONE;
-                performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
-                ExpressivePlayerBridge.dispatchSimpleEvent(ExpressivePlayerBridge.ACTION_QUEUE);
-                invalidate();
-                return true;
-            } else if (ciderBarPullFired) {
-                if (am == MotionEvent.ACTION_UP || am == MotionEvent.ACTION_CANCEL) {
+                java.util.Arrays.fill(buttonPress, 0f);
+            }
+            if (ciderBarPullFired) {
+                long t = event.getEventTime();
+                if (am == MotionEvent.ACTION_MOVE) {
+                    long dt = Math.max(1L, t - ciderBarLastT);
+                    ciderBarVel = 0.6f * ciderBarVel + 0.4f * ((ciderBarLastY - y) * 1000f / dt);
+                    ciderBarLastY = y;
+                    ciderBarLastT = t;
+                    float raw = Math.max(0f, ciderBarDownY - y - 10f * density);
+                    float max = 160f * density;
+                    float pull = raw < max ? raw : max + (raw - max) * 0.25f;
+                    boolean wasArmed = ciderBarOffset >= 90f * density;
+                    ciderBarOffset = pull;
+                    if (!wasArmed && pull >= 90f * density) {
+                        performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
+                    }
+                    invalidate();
+                } else if (am == MotionEvent.ACTION_UP || am == MotionEvent.ACTION_CANCEL) {
+                    boolean open = am == MotionEvent.ACTION_UP
+                            && (ciderBarOffset >= 90f * density
+                                || (ciderBarVel > 1100f * density / 3f && ciderBarOffset > 24f * density));
+                    if (open) {
+                        performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK);
+                        ExpressivePlayerBridge.dispatchSimpleEvent(ExpressivePlayerBridge.ACTION_QUEUE);
+                    }
+                    animateCiderBarBack();
                     ciderBarPull = false;
                     ciderBarPullFired = false;
-                    java.util.Arrays.fill(buttonPress, 0f);
                     invalidate();
                 }
                 return true;
