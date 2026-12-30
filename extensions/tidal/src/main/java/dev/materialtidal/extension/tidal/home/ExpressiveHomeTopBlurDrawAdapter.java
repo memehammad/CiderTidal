@@ -1,11 +1,15 @@
 package dev.materialtidal.extension.tidal.home;
 
 import android.graphics.Canvas;
+import android.graphics.Paint;
+import android.graphics.RectF;
 import android.graphics.RecordingCanvas;
+import android.graphics.Typeface;
 
 import dev.materialtidal.extension.tidal.theme.ExpressiveBlurKit;
 import dev.materialtidal.extension.tidal.theme.ExpressiveBlurKit.MultiTierProgressiveBlurRenderer;
 import dev.materialtidal.extension.tidal.theme.MaterialYouColorEngine;
+import dev.materialtidal.extension.tidal.theme.MaterialYouConfig;
 
 /**
  * Pure Android-SDK bridge adapter for a Jetpack Compose {@code Function1<ContentDrawScope, Unit>}
@@ -29,6 +33,11 @@ public final class ExpressiveHomeTopBlurDrawAdapter {
             new MultiTierProgressiveBlurRenderer("homeTopBlur");
     private int lastBlurHeightPx;
     private float lastBlurFraction;
+    private float lastPillFraction;
+    private float lastStatusBarPx;
+    private final Paint pillPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint pillText = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final RectF pillRect = new RectF();
 
     public ExpressiveHomeTopBlurDrawAdapter(Object lazyListState) {
         this.lazyListState = lazyListState;
@@ -48,6 +57,7 @@ public final class ExpressiveHomeTopBlurDrawAdapter {
 
         lastBlurFraction = 0f;
         lastBlurHeightPx = 0;
+        lastPillFraction = 0f;
 
         if (!ExpressiveHomeBridge.isTopBlurActiveForState(lazyListState)
                 || ExpressiveBlurKit.CAPTURING_BACKDROP
@@ -85,6 +95,11 @@ public final class ExpressiveHomeTopBlurDrawAdapter {
         } else {
             visibleTopBarPx = 64f * safeDensity;
             expandedFrac = 1f;
+        }
+        if (lazyState && heightOffsetLimit < -1f && MaterialYouConfig.isCiderLook()) {
+            // Appears while the large title leaves
+            lastPillFraction = 1f - smoothstep(0.05f, 0.5f, expandedFrac);
+            lastStatusBarPx = statusBarPx;
         }
         float featherPx = (32f - 8f * expandedFrac) * safeDensity;
         int blurH = Math.min(totalH, Math.max(1, Math.round(statusBarPx + visibleTopBarPx + featherPx)));
@@ -131,7 +146,28 @@ public final class ExpressiveHomeTopBlurDrawAdapter {
             } finally {
                 origCanvas.restoreToCount(sc);
             }
+            drawTitlePill(origCanvas, safeDensity);
         }
+    }
+
+    /** Cider: once the page is scrolled, the large title becomes a small floating pill. */
+    private void drawTitlePill(Canvas canvas, float d) {
+        String title = ExpressiveHomeBridge.getHomeTitle();
+        float a = lastPillFraction;
+        if (a <= 0.01f || title.isEmpty()) {
+            return;
+        }
+        pillText.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        pillText.setTextSize(15f * d);
+        boolean light = MaterialYouColorEngine.isLightMode();
+        float h = 36f * d;
+        float top = lastStatusBarPx + 6f * d - (1f - a) * 8f * d;
+        pillRect.set(16f * d, top, 16f * d + pillText.measureText(title) + 32f * d, top + h);
+        pillPaint.setColor(MaterialYouColorEngine.withAlpha(light ? 0xFFF4F4F4 : 0xFF1E1E1E, Math.round(0xEB * a)));
+        canvas.drawRoundRect(pillRect, h * 0.5f, h * 0.5f, pillPaint);
+        pillText.setColor(MaterialYouColorEngine.withAlpha(light ? 0xFF111111 : 0xFFFFFFFF, Math.round(255f * a)));
+        Paint.FontMetrics fm = pillText.getFontMetrics();
+        canvas.drawText(title, pillRect.left + 16f * d, pillRect.centerY() - (fm.ascent + fm.descent) * 0.5f, pillText);
     }
 
     private static float clamp01(float v) {

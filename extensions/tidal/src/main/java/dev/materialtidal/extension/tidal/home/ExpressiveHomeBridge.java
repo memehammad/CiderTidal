@@ -378,7 +378,20 @@ public final class ExpressiveHomeBridge {
 
     // ---- Homepage Top App Bar & Ambient Glow ----
 
+    private static volatile String homeTitle = "";
+
+    /** The title last shown in Home's top bar, for the small pill that replaces it while scrolled. */
+    static String getHomeTitle() {
+        return homeTitle;
+    }
+
     public static String resolveHomeTopBarTitle(String original) {
+        String title = pickHomeTopBarTitle(original);
+        homeTitle = title == null ? "" : title;
+        return title;
+    }
+
+    private static String pickHomeTopBarTitle(String original) {
         if (!MaterialYouConfig.isExpressiveHomeEnabled()
                 || MaterialYouConfig.getEffectiveHomeHeaderStyle() != MaterialYouConfig.HOME_HEADER_GREETING) {
             return original;
