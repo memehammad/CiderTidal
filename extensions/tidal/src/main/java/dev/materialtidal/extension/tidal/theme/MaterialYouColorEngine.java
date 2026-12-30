@@ -2035,6 +2035,11 @@ public final class MaterialYouColorEngine {
         return colorLong;
     }
 
+    /** What Compose's own Color(int) does, without any remapping. */
+    public static long rawComposeColor(int argb) {
+        return ((long) argb) << 32;
+    }
+
     /**
      * Remaps a packed 64-bit Jetpack Compose {@code Color.value} at render time (e.g. inside
      * {@code BackgroundKt.background-bw27NRU}). Only sRGB colors (low 6-bit colorSpace ID == 0)

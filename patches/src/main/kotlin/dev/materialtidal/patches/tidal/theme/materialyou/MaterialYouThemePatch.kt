@@ -4,6 +4,7 @@ import app.morphe.patcher.extensions.InstructionExtensions.addInstructions
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLabels
 import app.morphe.patcher.extensions.InstructionExtensions.getInstruction
 import app.morphe.patcher.extensions.InstructionExtensions.instructions
+import app.morphe.patcher.extensions.InstructionExtensions.replaceInstruction
 import app.morphe.patcher.patch.PatchException
 import app.morphe.patcher.patch.booleanOption
 import app.morphe.patcher.patch.mutableClassDefBy
@@ -189,6 +190,29 @@ val materialYouThemePatch = patch(
                 invokeStaticSingleReg(p0, "$MATERIAL_YOU_ENGINE_CLASS->remapArgb(I)I"),
             )
         }
+
+        // 1a. Compose reads a paint's colour back and skips setting it when it "already" matches. That
+        //     getter runs through Color(int) above, so an untouched black paint reported the page
+        //     colour, and every area in the page colour was painted black. Read the real colour here.
+        mutableClassDefBy("Landroidx/compose/ui/graphics/AndroidPaint_androidKt;").methods
+            .single { it.name == "getNativeColor" }.let { m ->
+                val idx = m.instructions.indexOfFirst { insn ->
+                    insn.opcode == Opcode.INVOKE_STATIC &&
+                        ((insn as? ReferenceInstruction)?.reference as? MethodReference)?.let {
+                            it.definingClass == "Landroidx/compose/ui/graphics/ColorKt;" &&
+                                it.parameterTypes.map(CharSequence::toString) == listOf("I") &&
+                                it.returnType == "J"
+                        } == true
+                }
+                if (idx < 0) {
+                    throw PatchException("Could not find Color(int) in AndroidPaint getNativeColor")
+                }
+                val reg = (m.getInstruction(idx) as FiveRegisterInstruction).registerC
+                m.replaceInstruction(
+                    idx,
+                    "invoke-static { v$reg }, $MATERIAL_YOU_ENGINE_CLASS->rawComposeColor(I)J",
+                )
+            }
 
         ComposeColorLongFingerprint.matchSingle().method.let { m ->
             val p0 = m.p0Register
