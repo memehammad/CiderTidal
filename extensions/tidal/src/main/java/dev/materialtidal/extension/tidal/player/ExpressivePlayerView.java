@@ -5023,7 +5023,62 @@ public final class ExpressivePlayerView extends View {
                 h - navBarInsetPx - 14f * d, cx);
     }
 
+    private RenderNode ciderBgNode;
+    private final float[] ciderBgKey = new float[18];
+    private final float[] ciderBgNow = new float[18];
+    private Bitmap ciderBgCover;
+    private Bitmap ciderBgBlur;
+
+    /**
+     * The reflection is a stack of full-screen layers, while the wave redraws the player on every
+     * frame. It is therefore kept as one texture and only rebuilt when something in it changes.
+     */
     private void drawCiderBackground(Canvas canvas, int w, int h, float a) {
+        if (!canvas.isHardwareAccelerated() || w <= 0 || h <= 0) {
+            drawCiderBackgroundContent(canvas, w, h, a);
+            return;
+        }
+        float[] k = ciderBgNow;
+        k[0] = w;
+        k[1] = h;
+        k[2] = coverRect.left;
+        k[3] = coverRect.top;
+        k[4] = coverRect.right;
+        k[5] = coverRect.bottom;
+        k[6] = coverDragX;
+        k[7] = lyricsReveal;
+        k[8] = ciderReflectionSharpness;
+        k[9] = MaterialYouConfig.getCiderCoverFade();
+        k[10] = MaterialYouConfig.getCiderBackdrop();
+        k[11] = ciderBleedActive ? 1f : 0f;
+        k[12] = ciderLandscape ? 1f : 0f;
+        int dark = ciderDarkTone();
+        k[13] = dark & 0xFFFF;
+        k[14] = dark >>> 16;
+        k[15] = density;
+        Bitmap blur = ciderBlurBitmap();
+        if (ciderBgNode == null) {
+            ciderBgNode = new RenderNode("mt-cider-bg");
+            ciderBgNode.setUseCompositingLayer(true, null);
+        }
+        if (!ciderBgNode.hasDisplayList() || ciderBgCover != currentCoverBitmap || ciderBgBlur != blur
+                || !java.util.Arrays.equals(k, ciderBgKey)) {
+            System.arraycopy(k, 0, ciderBgKey, 0, k.length);
+            ciderBgCover = currentCoverBitmap;
+            ciderBgBlur = blur;
+            ciderBgNode.setPosition(0, 0, w, h);
+            Canvas rc = ciderBgNode.beginRecording(w, h);
+            try {
+                drawCiderBackgroundContent(rc, w, h, 1f);
+            } finally {
+                ciderBgNode.endRecording();
+            }
+        }
+        ciderBgNode.setAlpha(Math.max(0f, Math.min(1f, a)));
+        canvas.drawRenderNode(ciderBgNode);
+    }
+
+    private void drawCiderBackgroundContent(Canvas canvas, int w, int h, float a) {
         float lr = easeInOutCubic(lyricsReveal);
         int dark = ciderDarkTone();
         fillPaint.setShader(null);
