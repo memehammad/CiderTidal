@@ -2378,7 +2378,8 @@ val expressiveHomePatch = patch(
         setCiderType("listType", CompactGridCardModuleRowFingerprint.matchSingle().method.parameterTypes[1].toString())
         setCiderType("gridType", GridCardModuleRowFingerprint.matchSingle().method.parameterTypes[1].toString())
         setCiderType("contextRowType", HorizontalListWithContextModuleRowFingerprint.matchSingle().method.parameterTypes[1].toString())
-        setCiderType("mixType", MixGridItemCellFingerprint.matchSingle().method.parameterTypes[2].toString())
+        val mixType = MixGridItemCellFingerprint.matchSingle().method.parameterTypes[2].toString()
+        setCiderType("mixType", mixType)
 
         // What a section is drawn as
         HomeModuleItemsFingerprint.matchSingle().method.let { m ->
@@ -2468,8 +2469,27 @@ val expressiveHomePatch = patch(
             m.addInstructions(
                 idx,
                 """
-                    invoke-static/range { v$alphaReg .. v$alphaReg }, $CIDER_HOME_CLASS->markTall(F)F
+                    invoke-static/range { p2 .. p2 }, $CIDER_HOME_CLASS->cardFor(Ljava/lang/Object;)V
+                    invoke-static/range { v$alphaReg .. v$alphaReg }, $CIDER_HOME_CLASS->markMix(F)F
                     move-result v$alphaReg
+                """,
+            )
+        }
+        // TIDAL prints the name into the picture of a person's own mixes; once is enough
+        MixGridItemTextFingerprint.matchSingle().method.let { m ->
+            val idx = m.instructions.indexOfFirst { insn ->
+                insn.opcode == Opcode.IGET_OBJECT &&
+                    ((insn as ReferenceInstruction).reference as FieldReference).let {
+                        it.definingClass == mixType && it.name == "b"
+                    }
+            }
+            if (idx < 0) throw PatchException("Could not find the title in MixGridItemCell")
+            val reg = (m.getInstruction(idx) as TwoRegisterInstruction).registerA
+            m.addInstructions(
+                idx + 1,
+                """
+                    invoke-static/range { v$reg .. v$reg }, $CIDER_HOME_CLASS->mixTitle(Ljava/lang/String;)Ljava/lang/String;
+                    move-result-object v$reg
                 """,
             )
         }

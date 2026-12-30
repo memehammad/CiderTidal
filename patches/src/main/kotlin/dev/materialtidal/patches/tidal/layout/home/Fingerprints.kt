@@ -265,6 +265,13 @@ internal object MixGridItemCellFingerprint : Fingerprint(
     ),
 )
 
+internal object MixGridItemTextFingerprint : Fingerprint(
+    returnType = "Ljava/lang/Object;",
+    filters = listOf(
+        string("com.tidal.android.catalogue.ui.composables.MixGridItemCell.<anonymous> (GridItemCell.kt:324)"),
+    ),
+)
+
 internal object ArtistGridItemCellFingerprint : Fingerprint(
     returnType = "V",
     filters = listOf(

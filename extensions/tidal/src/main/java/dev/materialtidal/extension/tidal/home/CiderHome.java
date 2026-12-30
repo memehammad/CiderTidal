@@ -6,6 +6,7 @@ import android.graphics.Paint;
 import android.graphics.Shader;
 import android.util.Log;
 
+import java.lang.ref.WeakReference;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
 import java.lang.reflect.InvocationHandler;
@@ -34,6 +35,10 @@ public final class CiderHome {
 
     /** Added to a card's alpha to say what kind of card it is; taken off again before drawing. */
     private static final float MARK_TALL = 10f;
+    /** Tall, with the mix's name already printed in its picture. */
+    private static final float MARK_TALL_NAMED = 12f;
+    /** Square, with the name printed in the picture: no text at all. */
+    private static final float MARK_NAMED = 14f;
     private static final float MARK_PLAIN = 20f;
 
     private static final float TALL_W = 204f;
@@ -109,23 +114,72 @@ public final class CiderHome {
         return o != null && name != null && name.equals(o.getClass().getName());
     }
 
+    private static Object itemsOf(Object module) throws Exception {
+        String name = isType(module, rowType()) ? "e"
+                : isType(module, gridType()) || isType(module, listType()) ? "b" : null;
+        return name != null ? field(module, name) : null;
+    }
+
     private static boolean isMixRow(Object module) throws Exception {
-        String name = isType(module, rowType()) ? "e" : isType(module, gridType()) ? "b" : null;
-        if (name == null) {
-            return false;
-        }
-        Object items = field(module, name);
+        return !isType(module, listType()) && onlyMixes(itemsOf(module));
+    }
+
+    private static boolean onlyMixes(Object items) {
+        boolean any = false;
         if (items instanceof Iterable) {
             for (Object item : (Iterable<?>) items) {
-                return isType(item, mixType());
+                if (!isType(item, mixType())) {
+                    return false;
+                }
+                any = true;
+            }
+        }
+        return any;
+    }
+
+    /** Mixes among other things ("Recently played") are as big as their neighbours. */
+    private static final List<WeakReference<Object>> SQUARE_MIXES = new ArrayList<>();
+
+    private static void findSquareMixes(Object module) {
+        try {
+            Object items = itemsOf(module);
+            if (!(items instanceof Iterable) || isMixRow(module)) {
+                return;
+            }
+            SQUARE_MIXES.removeIf(ref -> ref.get() == null);
+            for (Object item : (Iterable<?>) items) {
+                if (isType(item, mixType()) && !isSquareMix(item)) {
+                    SQUARE_MIXES.add(new WeakReference<>(item));
+                }
+            }
+        } catch (Throwable t) {
+            Log.w(TAG, "mixes", t);
+        }
+    }
+
+    private static boolean isSquareMix(Object item) {
+        for (WeakReference<Object> ref : SQUARE_MIXES) {
+            if (ref.get() == item) {
+                return true;
             }
         }
         return false;
     }
 
+    /** TIDAL prints the name into the pictures of a person's own mixes: "My Mix 1", "My Daily Discovery". */
+    private static boolean isNamePrinted(Object title) {
+        return title instanceof String
+                && (((String) title).startsWith("My ") || ((String) title).startsWith("Mein "));
+    }
+
+    /** A blank line where the picture already says it. */
+    public static String mixTitle(String title) {
+        return cards() && isNamePrinted(title) ? " " : title;
+    }
+
     // ---- Lists and two-column sections as rows of covers ----
 
-    private static final int KEEP = 12;
+    private static final int KEEP = 40;
     private static final Object[] FROM = new Object[KEEP];
     private static final Object[] TO = new Object[KEEP];
     private static int nextSlot;
@@ -133,7 +187,8 @@ public final class CiderHome {
     /** What is drawn for a section: TIDAL's lists and two-column grids become a row of covers. */
     public static Object show(Object module) {
         boolean grid = isType(module, gridType());
-        if (!grid && !isType(module, listType()) || !MaterialYouConfig.isCiderHomeTitles()) {
+        boolean list = isType(module, listType());
+        if (!grid && !list && !isType(module, rowType()) || !MaterialYouConfig.isCiderHomeTitles()) {
             return module;
         }
         for (int i = 0; i < KEEP; i++) {
@@ -141,9 +196,10 @@ public final class CiderHome {
                 return TO[i];
             }
         }
+        findSquareMixes(module);
         Object row = module;
         try {
-            row = grid ? gridToRow(module) : listToRow(module);
+            row = grid ? gridToRow(module) : list ? listToRow(module) : module;
         } catch (Throwable t) {
             Log.w(TAG, "show", t);
         }
@@ -246,16 +302,23 @@ public final class CiderHome {
 
     // ---- Sizes ----
 
-    private static boolean mixCard;
+    private static boolean tallCard;
+    private static boolean namedCard;
 
-    /** Called with the item right before its width is asked for. */
+    /** Called with the item right before its width is asked for, and before its card is drawn. */
     public static void cardFor(Object item) {
-        mixCard = isType(item, mixType());
+        boolean mix = isType(item, mixType());
+        tallCard = mix && !isSquareMix(item);
+        try {
+            namedCard = mix && isNamePrinted(field(item, "b"));
+        } catch (Exception e) {
+            namedCard = false;
+        }
     }
 
     /** TIDAL's phone cards are 136dp wide, videos and tablets have wider ones. */
     public static float cardWidth(float dp) {
-        return cards() ? Math.max(dp, mixCard ? TALL_W : CARD_W) : dp;
+        return cards() ? Math.max(dp, tallCard ? TALL_W : CARD_W) : dp;
     }
 
     public static float rowMinHeight(float dp) {
@@ -268,8 +331,9 @@ public final class CiderHome {
 
     // ---- Cards ----
 
-    public static float markTall(float alpha) {
-        return alpha + MARK_TALL;
+    /** For a mix, right after cardFor. */
+    public static float markMix(float alpha) {
+        return alpha + (tallCard ? (namedCard ? MARK_TALL_NAMED : MARK_TALL) : (namedCard ? MARK_NAMED : 0f));
     }
 
     public static float plainMark() {
@@ -278,6 +342,8 @@ public final class CiderHome {
 
     private static float realAlpha(float marked) {
         return marked >= MARK_PLAIN ? marked - MARK_PLAIN
+                : marked >= MARK_NAMED ? marked - MARK_NAMED
+                : marked >= MARK_TALL_NAMED ? marked - MARK_TALL_NAMED
                 : marked >= MARK_TALL ? marked - MARK_TALL : marked;
     }
 
@@ -304,9 +370,9 @@ public final class CiderHome {
             return original;
         }
         final Compose c = compose();
-        final boolean tall = marked >= MARK_TALL;
+        final boolean tall = marked >= MARK_TALL && marked < MARK_NAMED;
         return Proxy.newProxyInstance(CiderHome.class.getClassLoader(),
-                new Class<?>[]{c.measurePolicy}, new CardPolicy(c, original, tall));
+                new Class<?>[]{c.measurePolicy}, new CardPolicy(c, original, tall, marked >= MARK_NAMED));
     }
 
     /** The gap between picture and text turns into the shade behind the text. */
@@ -316,7 +382,8 @@ public final class CiderHome {
         }
         Compose c = compose();
         try {
-            return c.drawWithContent.invoke(null, modifier, c.shade);
+            return c.drawWithContent.invoke(null, modifier,
+                    marked >= MARK_NAMED ? c.edge : marked >= MARK_TALL_NAMED ? c.lowShade : c.shade);
         } catch (Throwable t) {
             Log.w(TAG, "shade", t);
             return modifier;
@@ -346,21 +413,24 @@ public final class CiderHome {
         final Compose c;
         final Object original;
         final boolean tall;
+        final boolean noText;
 
-        CardPolicy(Compose c, Object original, boolean tall) {
+        CardPolicy(Compose c, Object original, boolean tall, boolean noText) {
             this.c = c;
             this.original = original;
             this.tall = tall;
+            this.noText = noText;
         }
 
         @Override
         boolean same(Object other) {
-            return other instanceof CardPolicy && ((CardPolicy) other).tall == tall;
+            return other instanceof CardPolicy && ((CardPolicy) other).tall == tall
+                    && ((CardPolicy) other).noText == noText;
         }
 
         @Override
         int hash() {
-            return tall ? 1 : 2;
+            return tall ? 1 : noText ? 3 : 2;
         }
 
         @Override
@@ -405,7 +475,7 @@ public final class CiderHome {
                 top += c.height(placed[i]);
             }
             return c.result(w, h, () -> {
-                for (int i = 0; i < placed.length; i++) {
+                for (int i = 0; i < (noText ? 2 : placed.length); i++) {
                     c.place(placed[i], i < 2 ? 0 : pad, y[i]);
                 }
             });
@@ -419,13 +489,22 @@ public final class CiderHome {
     private static LinearGradient shadeShader;
     private static int shadeKey;
 
-    private static void drawShade(Canvas canvas, float w, float h, float d) {
+    private static final int SHADE_NORMAL = 0;
+    private static final int SHADE_LOW = 1;
+    private static final int SHADE_NONE = 2;
+
+    private static void drawShade(Canvas canvas, float w, float h, float d, int kind) {
         boolean light = MaterialYouColorEngine.isLightMode();
         int base = light ? 0xFFFFFF : 0x000000;
-        int key = (Math.round(w) * 31 + Math.round(h)) * 2 + (light ? 1 : 0);
-        if (shadeShader == null || key != shadeKey) {
+        int key = ((Math.round(w) * 31 + Math.round(h)) * 2 + (light ? 1 : 0)) * 3 + kind;
+        if (kind != SHADE_NONE && (shadeShader == null || key != shadeKey)) {
             shadeKey = key;
-            shadeShader = isTall(w, h)
+            shadeShader = kind == SHADE_LOW
+                    // The printed name ends just above the picture's lower edge and stays clear
+                    ? new LinearGradient(0f, w * 0.96f, 0f, h,
+                    new int[]{base, base | 0x8C000000, base | 0xC8000000}, new float[]{0f, 0.35f, 1f},
+                    Shader.TileMode.CLAMP)
+                    : isTall(w, h)
                     ? new LinearGradient(0f, w * 0.62f, 0f, h,
                     new int[]{base, base | 0x73000000, base | 0xC8000000}, new float[]{0f, 0.45f, 1f},
                     Shader.TileMode.CLAMP)
@@ -434,8 +513,10 @@ public final class CiderHome {
                     Shader.TileMode.CLAMP);
         }
         float r = MaterialYouConfig.getHomeCoverCornerRadiusDp() * d;
-        SHADE.setShader(shadeShader);
-        canvas.drawRoundRect(0f, 0f, w, h, r, r, SHADE);
+        if (kind != SHADE_NONE) {
+            SHADE.setShader(shadeShader);
+            canvas.drawRoundRect(0f, 0f, w, h, r, r, SHADE);
+        }
         EDGE.setStyle(Paint.Style.STROKE);
         EDGE.setStrokeWidth(d);
         EDGE.setColor(light ? 0x1F000000 : 0x26FFFFFF);
@@ -510,6 +591,8 @@ public final class CiderHome {
         final Method canvas;
         final Method nativeCanvas;
         final Object shade;
+        final Object lowShade;
+        final Object edge;
         final Object runOut;
         final Object squareTop;
 
@@ -560,12 +643,9 @@ public final class CiderHome {
             nativeCanvas = method(find("ui.graphics.AndroidCanvas_androidKt"), "getNativeCanvas", 1);
 
             Class<?> onDraw = drawWithContent.getParameterTypes()[1];
-            shade = function(onDraw, a -> {
-                long s = (Long) size.invoke(a[0]);
-                drawShade(canvasOf(a[0]), Float.intBitsToFloat((int) (s >>> 32)),
-                        Float.intBitsToFloat((int) s), (Float) density.invoke(a[0]));
-                return null;
-            });
+            shade = shadeOf(onDraw, SHADE_NORMAL);
+            lowShade = shadeOf(onDraw, SHADE_LOW);
+            edge = shadeOf(onDraw, SHADE_NONE);
             runOut = function(onDraw, a -> {
                 long s = (Long) size.invoke(a[0]);
                 drawRunOut(canvasOf(a[0]), Float.intBitsToFloat((int) (s >>> 32)),
@@ -581,6 +661,15 @@ public final class CiderHome {
                         && h == (Integer) minHeight.invoke(null, limits);
                 Object image = measure(a[1], tall ? fixed(w, w) : limits);
                 return result(width(image), tall ? h : height(image), () -> place(image, 0, 0));
+            });
+        }
+
+        private Object shadeOf(Class<?> onDraw, final int kind) {
+            return function(onDraw, a -> {
+                long s = (Long) size.invoke(a[0]);
+                drawShade(canvasOf(a[0]), Float.intBitsToFloat((int) (s >>> 32)),
+                        Float.intBitsToFloat((int) s), (Float) density.invoke(a[0]), kind);
+                return null;
             });
         }
 

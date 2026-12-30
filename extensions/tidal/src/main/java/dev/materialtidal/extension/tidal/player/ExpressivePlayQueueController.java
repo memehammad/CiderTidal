@@ -300,7 +300,10 @@ final class ExpressivePlayQueueController {
     private RefreshIconDrawable refreshIconDrawable;
 
     // Floating dock & semantic stacked menu
+    private static final float DOCK_FADE_DP = 104f;
     private FrameLayout actionOverlay;
+    private View dockFade;
+    private int dockFadeColor;
     private View menuScrim;
     private LinearLayout menuColumn;
     private LinearLayout barRow;
@@ -1013,6 +1016,13 @@ final class ExpressivePlayQueueController {
         }
         float left = host.getCiderSheetTravel() - host.getCiderSheetOffset();
         float p = host.getCiderSheetProgress();
+        if (dockFade != null && rootView.getWidth() > 0 && dockFade.getLayoutParams().width != rootView.getWidth()) {
+            // The sheet is narrower than the window on wide screens
+            FrameLayout.LayoutParams f = (FrameLayout.LayoutParams) dockFade.getLayoutParams();
+            f.width = rootView.getWidth();
+            f.gravity = Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL;
+            dockFade.setLayoutParams(f);
+        }
         rootView.setTranslationY(Math.max(0f, left));
         rootView.setAlpha(sheetFade * ramp(p, 0.08f, 0.28f));
         if (actionOverlay != null) {
@@ -4632,6 +4642,12 @@ final class ExpressivePlayQueueController {
         actionOverlay.setClipChildren(false);
         actionOverlay.setClipToPadding(false);
 
+        // The rows run out in the sheet's colour before they reach the bar
+        dockFade = new View(context);
+        dockFade.setTag(MaterialYouColorEngine.TAG_EXPRESSIVE_STYLED, Boolean.TRUE);
+        actionOverlay.addView(dockFade, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, barBottomBase + dp(DOCK_FADE_DP), Gravity.BOTTOM));
+
         menuScrim = new View(context);
         menuScrim.setTag(MaterialYouColorEngine.TAG_EXPRESSIVE_STYLED, Boolean.TRUE);
         menuScrim.setVisibility(View.GONE);
@@ -4747,6 +4763,11 @@ final class ExpressivePlayQueueController {
             if (b instanceof FrameLayout.LayoutParams) {
                 ((FrameLayout.LayoutParams) b).bottomMargin = barBottomBase + nb;
                 barRow.setLayoutParams(b);
+            }
+            if (dockFade != null) {
+                ViewGroup.LayoutParams f = dockFade.getLayoutParams();
+                f.height = barBottomBase + nb + dp(DOCK_FADE_DP);
+                dockFade.setLayoutParams(f);
             }
             ViewGroup.LayoutParams m = menuColumn.getLayoutParams();
             if (m instanceof FrameLayout.LayoutParams) {
@@ -4874,6 +4895,13 @@ final class ExpressivePlayQueueController {
         boolean light = sheetIsLight(context);
         int sheetBg = resolveSheetBg(light);
         int dockBg = resolveDockBg(light);
+
+        if (dockFade != null && (dockFadeColor != sheetBg || dockFade.getBackground() == null)) {
+            dockFadeColor = sheetBg;
+            int rgb = sheetBg & 0xFFFFFF;
+            dockFade.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+                    new int[]{rgb, rgb | 0x59000000, rgb | 0xD9000000, rgb | 0xFF000000}));
+        }
 
         if (menuScrim != null && !menuOpen) {
             int scrimColor = MaterialYouColorEngine.withAlpha(
@@ -5318,6 +5346,7 @@ final class ExpressivePlayQueueController {
         suggestionsObserver = null;
         refreshLayoutListener = null;
         actionOverlay = null;
+        dockFade = null;
         dialogWindow = null;
         hostDialog = null;
         sourceChip = null;

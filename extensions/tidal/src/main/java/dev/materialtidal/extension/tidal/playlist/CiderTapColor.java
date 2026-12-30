@@ -26,7 +26,7 @@ import dev.materialtidal.extension.tidal.theme.MaterialYouConfig;
  */
 public final class CiderTapColor {
 
-    private static final long FRESH_MS = 1500L;
+    private static final long FRESH_MS = 4000L;
     private static final int PATCH = 24;
 
     private static int tapAccent;
