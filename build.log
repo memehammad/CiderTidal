@@ -1,25 +1,25 @@
 To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/9.9.1/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
 Daemon will be stopped at the end of the build 
-> Task :patches:checkKotlinGradlePluginConfigurationErrors SKIPPED
 > Task :extensions:tidal:preBuild UP-TO-DATE
+> Task :patches:checkKotlinGradlePluginConfigurationErrors SKIPPED
 > Task :extensions:tidal:preReleaseBuild UP-TO-DATE
 > Task :extensions:tidal:checkReleaseDuplicateClasses
 > Task :extensions:tidal:generateReleaseResources FROM-CACHE
 > Task :extensions:tidal:packageReleaseResources FROM-CACHE
 > Task :extensions:tidal:processReleaseNavigationResources FROM-CACHE
+> Task :patches:processTestResources NO-SOURCE
 > Task :extensions:tidal:parseReleaseLocalResources FROM-CACHE
 > Task :extensions:tidal:generateReleaseRFile FROM-CACHE
 > Task :extensions:tidal:compileReleaseKotlin NO-SOURCE
 > Task :extensions:tidal:javaPreCompileRelease FROM-CACHE
-> Task :patches:processTestResources NO-SOURCE
 
 > Task :extensions:tidal:compileReleaseJavaWithJavac
 Note: Some input files use or override a deprecated API.
 Note: Recompile with -Xlint:deprecation for details.
 
 > Task :extensions:tidal:mergeReleaseArtProfile
-> Task :extensions:tidal:mapReleaseSourceSetPaths
 > Task :extensions:tidal:checkReleaseAarMetadata
+> Task :extensions:tidal:mapReleaseSourceSetPaths
 > Task :extensions:tidal:compileReleaseNavigationResources FROM-CACHE
 > Task :extensions:tidal:mergeReleaseResources FROM-CACHE
 > Task :extensions:tidal:createReleaseCompatibleScreenManifests
@@ -72,8 +72,8 @@ PASS: LinnDashFlacRemuxer header & mdat remuxing
 ALL LINN PROTOCOL UNIT TESTS PASSED.
 
 > Task :patches:generatePatchesList
-Generated /home/runner/work/CiderTidal/CiderTidal/patches-list.json with 23 patch(es) for v0.7.0.
-gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run-1798666028777.json
+Generated /home/runner/work/CiderTidal/CiderTidal/patches-list.json with 23 patch(es) for v0.8.0.
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run-1798666819378.json
 
 [Incubating] Problems report is available at: file:///home/runner/work/CiderTidal/CiderTidal/build/reports/problems/problems-report.html
 
@@ -83,5 +83,5 @@ You can use '--warning-mode all' to show the individual deprecation warnings and
 
 For more on this, please refer to https://docs.gradle.org/9.9.1/userguide/command_line_interface.html#sec:command_line_warnings in the Gradle documentation.
 
-BUILD SUCCESSFUL in 1m 27s
+BUILD SUCCESSFUL in 57s
 34 actionable tasks: 21 executed, 13 from cache
