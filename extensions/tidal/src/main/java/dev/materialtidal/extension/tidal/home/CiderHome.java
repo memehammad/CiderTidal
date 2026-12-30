@@ -246,8 +246,16 @@ public final class CiderHome {
 
     // ---- Sizes ----
 
+    private static boolean mixCard;
+
+    /** Called with the item right before its width is asked for. */
+    public static void cardFor(Object item) {
+        mixCard = isType(item, mixType());
+    }
+
+    /** TIDAL's phone cards are 136dp wide, videos and tablets have wider ones. */
     public static float cardWidth(float dp) {
-        return cards() && dp > 140f && dp < 210f ? CARD_W : dp;
+        return cards() ? Math.max(dp, mixCard ? TALL_W : CARD_W) : dp;
     }
 
     public static float rowMinHeight(float dp) {

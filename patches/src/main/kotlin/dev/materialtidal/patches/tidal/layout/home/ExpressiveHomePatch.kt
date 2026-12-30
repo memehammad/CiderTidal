@@ -2505,6 +2505,8 @@ val expressiveHomePatch = patch(
                     """,
                 )
             }
+            // The width depends on what the card shows; the item's register is reused before the return
+            m.addInstructions(0, "invoke-static/range { p0 .. p0 }, $CIDER_HOME_CLASS->cardFor(Ljava/lang/Object;)V")
         }
         HorizontalListLazyRowFingerprint.matchSingle().method.let { m ->
             val idx = m.instructions.indexOfFirst { insn ->
