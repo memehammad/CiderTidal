@@ -1668,6 +1668,7 @@ public final class ExpressivePlayerView extends View {
     ) {
         boolean suppressCoverTransition = suppressNextCoverTransition;
         suppressNextCoverTransition = false;
+        newCoverId = ciderExpectedCover(newCoverId, newTitle, newArtist);
 
         String safeTitle = newTitle != null ? newTitle : "";
         String safeArtist = newArtist != null ? newArtist : "";
@@ -1953,7 +1954,7 @@ public final class ExpressivePlayerView extends View {
 
         if (coverChanged) {
             loadCoverAndBlurAsync(newCoverId, suppressCoverTransition);
-        } else if (songChanged && !suppressCoverTransition && !isPreviewInstance && springsInitialized
+        } else if (songChanged && !isCiderMode() && !suppressCoverTransition && !isPreviewInstance && springsInitialized
                 && currentCoverBitmap != null && !currentCoverBitmap.isRecycled()) {
             prevCoverBitmap = currentCoverBitmap;
             coverFadeAlpha = 0f;
@@ -2445,6 +2446,15 @@ public final class ExpressivePlayerView extends View {
             boolean isUpgradeFromSeed,
             boolean suppressTransition
     ) {
+        if (isUpgradeFromSeed && cover != null && ciderPageBitmap != null) {
+            // The small picture is still on its way in: sharpen it once it has arrived
+            ciderAfterPage = () -> applyNewArtAndBlur(cover, blurred, pal, true, suppressTransition);
+            return;
+        }
+        if (!isUpgradeFromSeed && cover != null && currentCoverBitmap != cover && !suppressTransition
+                && startCiderPageFade(cover, blurred, pal)) {
+            return;
+        }
         if (isUpgradeFromSeed && cover != null) {
             // Sharp crisp swap from 160px seed to 640px high-res without resetting an active wave
             currentCoverBitmap = cover;
@@ -2522,6 +2532,9 @@ public final class ExpressivePlayerView extends View {
         }
         Bitmap cachedHiRes = HI_RES_ART_CACHE.get(requestedId);
         if (cachedHiRes != null && !cachedHiRes.isRecycled()) {
+            if (isCiderMode() && CIDER_ART_CACHE.get(requestedId) == null) {
+                ADJACENT_ART_EXECUTOR.execute(() -> ciderArtFor(requestedId, cachedHiRes));
+            }
             if (isNext) {
                 nextQueueCoverBitmap = cachedHiRes;
             } else {
@@ -2556,6 +2569,9 @@ public final class ExpressivePlayerView extends View {
                     return;
                 }
                 final Bitmap finalBmp = hiRes;
+                if (isCiderMode()) {
+                    ciderArtFor(requestedId, hiRes);
+                }
                 MAIN_HANDLER.post(() -> {
                     String currentTarget = isNext ? nextQueueCoverId : prevQueueCoverId;
                     if (isAttachedToWindow() && requestedId.equals(currentTarget)) {
@@ -3501,6 +3517,10 @@ public final class ExpressivePlayerView extends View {
             coverPeekCommitFade = 1f;
         }
 
+        if (isCiderMode() && stepCiderInfo(dt)) {
+            settled = false;
+        }
+
         // 11. Cover, blur & palette crossfades
         if (coverSwipeCommitted && coverPeekCommitFade > 0f) {
             coverPeekCommitFade = Math.max(0f, coverPeekCommitFade - dt / 0.11f);
@@ -3630,6 +3650,10 @@ public final class ExpressivePlayerView extends View {
         ciderBarOffset = 0f;
         ciderSheetActive = false;
         ciderBarPull = false;
+        if (ciderPageAnim != null) ciderPageAnim.end();
+        ciderPageBitmap = null;
+        ciderPageX = 0f;
+        ciderPageFade = 0f;
         ciderBarPullFired = false;
         isAnimating = false;
         if (!isPreviewInstance) {
@@ -4202,7 +4226,11 @@ public final class ExpressivePlayerView extends View {
         computeLayout(w, h);
 
         // 1. Strongly Blurred Cover Background + Harmonized Tonal Wash
-        drawBlurredBackground(canvas, w, h);
+        if (isCiderPaging()) {
+            drawCiderPages(canvas, w, h);
+        } else {
+            drawBlurredBackground(canvas, w, h);
+        }
 
         if (layoutMode == PlayerDesktopLayoutSolver.MODE_DESKTOP_LANDSCAPE) {
             drawDesktopTopHeader(canvas);
@@ -4756,6 +4784,438 @@ public final class ExpressivePlayerView extends View {
         settleCiderSheet(false);
     }
 
+    // ---- Another song: cover, reflections and backdrop travel as one page ----
+
+    /** Everything the backdrop needs of one cover, made ahead of a swipe. */
+    private static final class CiderArt {
+        Bitmap source;
+        Bitmap soft;
+        Bitmap strong;
+        Bitmap light;
+        Bitmap sharp;
+        Bitmap blur;
+        PlayerPalette palette;
+    }
+
+    private static final android.util.LruCache<String, CiderArt> CIDER_ART_CACHE = new android.util.LruCache<>(4);
+
+    private float ciderPageX;
+    private float ciderPageFade;
+    private Bitmap ciderPageBitmap;
+    private Bitmap ciderPagePicture;
+    private CiderArt ciderPageArt;
+    private Runnable ciderAfterPage;
+    private android.animation.ValueAnimator ciderPageAnim;
+    private float ciderPageVel;
+    private float ciderPageLastX;
+    private long ciderPageLastT;
+
+    private String ciderLeftCover;
+    private String ciderLeftSong = "";
+    private long ciderLeftUntil;
+
+    private static String ciderSong(String t, String a) {
+        return (t == null ? "" : t.trim()) + "\n" + (a == null ? "" : a.trim());
+    }
+
+    /** Right after a swipe TIDAL still reports the song that was left: its cover must not come back. */
+    private String ciderExpectedCover(String reported, String t, String a) {
+        if (ciderLeftUntil == 0L) {
+            return reported;
+        }
+        if (SystemClock.uptimeMillis() > ciderLeftUntil || !ciderLeftSong.equals(ciderSong(t, a))) {
+            ciderLeftUntil = 0L;
+            return reported;
+        }
+        return TextUtils.equals(reported, ciderLeftCover) ? coverId : reported;
+    }
+
+    private CiderArt ciderArtFor(String id, Bitmap src) {
+        CiderArt art = id != null ? CIDER_ART_CACHE.get(id) : null;
+        if (art != null && art.source == src) {
+            return art;
+        }
+        art = new CiderArt();
+        art.source = src;
+        art.soft = ciderGaussian(src, 96, 4);
+        art.strong = ciderGaussian(src, 64, 9);
+        art.light = ciderGaussian(src, 240, 3);
+        art.sharp = ciderSharpCopy(src);
+        Bitmap blur = id != null ? BLUR_ART_CACHE.get(id) : null;
+        art.blur = blur != null ? blur : createHeavyBlur(src);
+        PlayerPalette pal = id != null ? PALETTE_CACHE.get(makePaletteKey(id)) : null;
+        art.palette = pal != null ? pal : derivePaletteFromCover(src);
+        if (id != null) {
+            CIDER_ART_CACHE.put(id, art);
+        }
+        return art;
+    }
+
+    private boolean canPageCider() {
+        return isCiderMode() && !ciderLandscape && lyricsReveal < 0.02f && !isPreviewInstance;
+    }
+
+    private boolean isCiderPaging() {
+        return ciderPageBitmap != null && canPageCider() && (ciderPageX != 0f || ciderPageFade > 0f);
+    }
+
+    private boolean loadCiderPage(CiderArt art) {
+        int w = getWidth(), h = getHeight();
+        if (art == null || art.source == null || art.source.isRecycled() || w <= 0 || h <= 0
+                || currentCoverBitmap == null) {
+            return false;
+        }
+        Bitmap cover = currentCoverBitmap, blur = currentBlurredBitmap;
+        Bitmap soft = ciderSoftBitmap, strong = ciderStrongBitmap, light = ciderLightBitmap, sharp = ciderSharpBitmap;
+        Bitmap softSource = ciderSoftSource;
+        PlayerPalette colours = new PlayerPalette();
+        copyPalette(activePalette, colours);
+        float drag = coverDragX, reveal = lyricsReveal, sharpness = ciderReflectionSharpness;
+        try {
+            useCiderArt(art);
+            currentCoverBitmap = art.source;
+            if (art.blur != null) currentBlurredBitmap = art.blur;
+            if (art.palette != null) copyPalette(art.palette, activePalette);
+            coverDragX = 0f;
+            lyricsReveal = 0f;
+            ciderReflectionSharpness = 1f;
+            Bitmap out = Bitmap.createBitmap(Math.max(1, Math.round(w * CIDER_BACKDROP_SCALE)),
+                    Math.max(1, Math.round(h * CIDER_BACKDROP_SCALE)), Bitmap.Config.ARGB_8888);
+            Canvas c = new Canvas(out);
+            c.scale(out.getWidth() / (float) w, out.getHeight() / (float) h);
+            drawCiderBackgroundContent(c, w, h, 1f);
+            ciderPagePicture = out;
+            ciderPageBitmap = art.source;
+            ciderPageArt = art;
+            return true;
+        } catch (Throwable t) {
+            ciderPageBitmap = null;
+            return false;
+        } finally {
+            currentCoverBitmap = cover;
+            currentBlurredBitmap = blur;
+            ciderSoftBitmap = soft;
+            ciderStrongBitmap = strong;
+            ciderLightBitmap = light;
+            ciderSharpBitmap = sharp;
+            ciderSoftSource = softSource;
+            copyPalette(colours, activePalette);
+            coverDragX = drag;
+            lyricsReveal = reveal;
+            ciderReflectionSharpness = sharpness;
+        }
+    }
+
+    private void useCiderArt(CiderArt art) {
+        ciderSoftSource = art.source;
+        ciderSoftBitmap = art.soft;
+        ciderStrongBitmap = art.strong;
+        ciderLightBitmap = art.light;
+        ciderSharpBitmap = art.sharp;
+    }
+
+    private void dragCiderPage(float dx) {
+        boolean next = dx < 0f;
+        String id = next ? nextQueueCoverId : prevQueueCoverId;
+        Bitmap bmp = next ? nextQueueCoverBitmap : prevQueueCoverBitmap;
+        if (bmp == null || bmp.isRecycled() || id == null || (next && !isNextEnabled)) {
+            // Nothing to show on that side: the page stays, letting go still skips where TIDAL allows it
+            ciderPageX = 0f;
+            invalidate();
+            return;
+        }
+        if ((ciderPageBitmap != bmp) && !loadCiderPage(ciderArtFor(id, bmp))) {
+            return;
+        }
+        boolean far = Math.abs(dx) > getWidth() * CIDER_PAGE_TURN;
+        if (far != coverSwipeTriggered) {
+            coverSwipeTriggered = far;
+            if (far) performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
+        }
+        ciderPageX = Math.max(-getWidth(), Math.min(getWidth(), dx));
+        invalidate();
+    }
+
+    private static final float CIDER_PAGE_TURN = 0.26f;
+
+    private void releaseCiderPage(float dx) {
+        boolean next = dx < 0f;
+        float flick = 500f * density;
+        boolean turn = next
+                ? (ciderPageVel < -flick || (dx < -getWidth() * CIDER_PAGE_TURN && ciderPageVel < flick))
+                : (ciderPageVel > flick || (dx > getWidth() * CIDER_PAGE_TURN && ciderPageVel > -flick));
+        if (!turn || (next && !isNextEnabled)) {
+            settleCiderPage(0f);
+            return;
+        }
+        performHapticFeedback(HapticFeedbackConstants.CONFIRM);
+        expectCiderSong();
+        if (ciderPageX != 0f) {
+            ciderLeftCover = coverId;
+            ciderLeftSong = ciderSong(title, artist);
+            ciderLeftUntil = SystemClock.uptimeMillis() + 1800L;
+            coverId = next ? nextQueueCoverId : prevQueueCoverId;
+            if (ciderPageArt != null && ciderPageArt.palette != null) {
+                transitionToPalette(ciderPageArt.palette);
+            }
+            settleCiderPage(next ? -getWidth() : getWidth());
+        }
+        ExpressivePlayerBridge.dispatchSimpleEvent(
+                next ? ExpressivePlayerBridge.ACTION_NEXT : ExpressivePlayerBridge.ACTION_PREVIOUS);
+        if (!next && ciderPageX != 0f && parseDurationSeconds(progressTime) > 6) {
+            // Five seconds in, TIDAL's "previous" only rewinds. The page turned, so ask again once it has
+            final String left = ciderLeftSong;
+            MAIN_HANDLER.postDelayed(() -> {
+                if (left.equals(ciderSong(title, artist)) && parseDurationSeconds(progressTime) < 4) {
+                    ExpressivePlayerBridge.dispatchSimpleEvent(ExpressivePlayerBridge.ACTION_PREVIOUS);
+                }
+            }, 350L);
+        }
+    }
+
+    private void settleCiderPage(float target) {
+        if (ciderPageAnim != null) ciderPageAnim.cancel();
+        if (ciderPageX == target) {
+            endCiderPage(target != 0f);
+            return;
+        }
+        float way = Math.abs(target - ciderPageX) / Math.max(1f, getWidth());
+        runCiderPage(ciderPageX, target, Math.round(150f + 230f * way), v -> ciderPageX = v, target != 0f);
+    }
+
+    /** Song changed without a swipe: the whole page dissolves into the next one. */
+    private boolean startCiderPageFade(Bitmap cover, Bitmap blurred, PlayerPalette pal) {
+        if (!canPageCider() || !isAttachedToWindow() || currentCoverBitmap == null || ciderSheetActive) {
+            return false;
+        }
+        if (ciderPageAnim != null && ciderPageAnim.isRunning()) {
+            ciderPageAnim.end();
+        }
+        CiderArt art = ciderArtFor(null, cover);
+        if (blurred != null) art.blur = blurred;
+        if (pal != null) art.palette = pal;
+        if (!loadCiderPage(art)) {
+            return false;
+        }
+        transitionToPalette(art.palette);
+        runCiderPage(0f, 1f, 340L, v -> ciderPageFade = v, true);
+        startAnimationLoop();
+        return true;
+    }
+
+    private interface PageStep {
+        void set(float v);
+    }
+
+    private void runCiderPage(float from, float to, long ms, PageStep step, boolean arrive) {
+        ciderPageAnim = android.animation.ValueAnimator.ofFloat(from, to);
+        ciderPageAnim.setDuration(ms);
+        ciderPageAnim.setInterpolator(new android.view.animation.DecelerateInterpolator(1.7f));
+        ciderPageAnim.addUpdateListener(a -> {
+            step.set((float) a.getAnimatedValue());
+            invalidate();
+        });
+        ciderPageAnim.addListener(new android.animation.AnimatorListenerAdapter() {
+            private boolean cancelled;
+
+            @Override
+            public void onAnimationCancel(android.animation.Animator a) {
+                cancelled = true;
+            }
+
+            @Override
+            public void onAnimationEnd(android.animation.Animator a) {
+                if (!cancelled) {
+                    endCiderPage(arrive);
+                }
+            }
+        });
+        ciderPageAnim.start();
+    }
+
+    private void endCiderPage(boolean arrived) {
+        CiderArt art = ciderPageArt;
+        if (arrived && art != null && ciderPageBitmap != null) {
+            useCiderArt(art);
+            currentCoverBitmap = art.source;
+            prevCoverBitmap = null;
+            coverFadeAlpha = 1f;
+            if (art.blur != null) {
+                currentBlurredBitmap = art.blur;
+                prevBlurredBitmap = null;
+                blurFadeAlpha = 1f;
+            }
+        }
+        ciderPageX = 0f;
+        ciderPageFade = 0f;
+        ciderPageBitmap = null;
+        ciderPagePicture = null;
+        ciderPageArt = null;
+        Runnable then = ciderAfterPage;
+        ciderAfterPage = null;
+        if (then != null) {
+            then.run();
+        }
+        if (arrived) {
+            Bitmap best = coverId != null ? HI_RES_ART_CACHE.get(coverId) : null;
+            if (coverId != null && currentCoverBitmap != best) {
+                loadCoverAndBlurAsync(coverId, true);
+            }
+            refreshAdjacentCovers(true);
+        }
+        invalidate();
+    }
+
+    private void drawCiderPages(Canvas canvas, int w, int h) {
+        float x = ciderPageX;
+        canvas.save();
+        canvas.translate(x, 0f);
+        drawBlurredBackground(canvas, w, h);
+        drawCiderPageCover(canvas, currentCoverBitmap);
+        canvas.restore();
+
+        boolean fromRight = x < 0f;
+        float dist = Math.abs(x);
+        // The two pages overlap a little and melt into each other; nothing of that is left at either end
+        float melt = Math.min(120f * density, dist) * Math.min(1f, (w - dist) / (80f * density));
+        float at = x == 0f ? 0f : (fromRight ? w - dist - melt : dist + melt - w);
+        int layer = canvas.saveLayerAlpha(Math.max(0f, at), 0f, Math.min(w, at + w), h,
+                x == 0f ? Math.round(255f * ciderPageFade) : 255);
+        canvas.save();
+        canvas.translate(at, 0f);
+        if (ciderPagePicture != null) {
+            bgDrawRect.set(0f, 0f, w, h);
+            ciderSoftPaint.setAlpha(255);
+            canvas.drawBitmap(ciderPagePicture, null, bgDrawRect, ciderSoftPaint);
+        }
+        drawCiderPageCover(canvas, ciderPageBitmap);
+        canvas.restore();
+        if (melt > 1f) {
+            ciderFadePaint.setXfermode(CIDER_DST_OUT);
+            ciderFadePaint.setAlpha(255);
+            if (fromRight) {
+                ciderFadePaint.setShader(ciderEaseGradient(at + melt, at, false));
+                canvas.drawRect(at - 1f, 0f, at + melt, h, ciderFadePaint);
+            } else {
+                ciderFadePaint.setShader(ciderEaseGradient(at + w - melt, at + w, false));
+                canvas.drawRect(at + w - melt, 0f, at + w + 1f, h, ciderFadePaint);
+            }
+            ciderFadePaint.setShader(null);
+            ciderFadePaint.setXfermode(null);
+        }
+        canvas.restoreToCount(layer);
+    }
+
+    private void drawCiderPageCover(Canvas canvas, Bitmap bmp) {
+        if (bmp == null || bmp.isRecycled()) {
+            return;
+        }
+        float scale = ciderBleedActive ? 1f : coverScale;
+        canvas.save();
+        canvas.scale(scale, scale, activeCoverRect.centerX(), activeCoverRect.centerY());
+        int layer = canvas.saveLayer(activeCoverRect, null);
+        if (!ciderBleedActive) {
+            clipPath.reset();
+            clipPath.addRoundRect(activeCoverRect, 10f * density, 10f * density, Path.Direction.CW);
+            canvas.clipPath(clipPath);
+        }
+        bitmapPaint.setAlpha(255);
+        canvas.drawBitmap(bmp, null, activeCoverRect, bitmapPaint);
+        if (ciderBleedActive) {
+            applyCiderArtFade(canvas, activeCoverRect, 1f);
+        }
+        canvas.restoreToCount(layer);
+        canvas.restore();
+    }
+
+    // ---- Title, position and length change together ----
+
+    private String shownTitle = "";
+    private String shownArtist = "";
+    private String shownBadge = "";
+    private String shownProgressTime = "00:00";
+    private String shownDurationTime = "00:00";
+    private boolean shownExplicit;
+    private float shownBar;
+    private boolean infoReady;
+    private boolean infoChanging;
+    private boolean infoExpected;
+    private float infoFade = 1f;
+    private long infoSince;
+    private long infoSteadySince;
+    private String infoSeen = "";
+
+    /** The person asked for another song: hide the old one's text until everything about the new one is in. */
+    private void expectCiderSong() {
+        if (!isCiderMode() || isPreviewInstance) {
+            return;
+        }
+        infoChanging = true;
+        infoExpected = true;
+        infoSince = SystemClock.uptimeMillis();
+        infoSteadySince = infoSince;
+        infoFade = Math.min(infoFade, ciderInfoAlpha());
+        startAnimationLoop();
+    }
+
+    private float ciderInfoAlpha() {
+        float away = getWidth() > 0 ? Math.abs(ciderPageX) / getWidth() : 0f;
+        return infoFade * (infoExpected ? 1f : 1f - smoothstep(0.03f, 0.45f, away));
+    }
+
+    private void takeCiderInfo() {
+        shownTitle = title;
+        shownArtist = artist;
+        shownBadge = badgeText;
+        shownExplicit = isExplicit;
+        shownProgressTime = progressTime;
+        shownDurationTime = durationTime;
+    }
+
+    /** True while something still moves. */
+    private boolean stepCiderInfo(float dt) {
+        if (!infoReady || isPreviewInstance || !springsInitialized) {
+            infoReady = !title.isEmpty();
+            takeCiderInfo();
+            shownBar = serverProgress;
+            infoFade = 1f;
+            return false;
+        }
+        long now = SystemClock.uptimeMillis();
+        boolean otherSong = !ciderSong(title, artist).equals(ciderSong(shownTitle, shownArtist));
+        boolean otherLength = !durationTime.equals(shownDurationTime);
+        if (!infoChanging) {
+            if (otherSong || (otherLength && parseDurationSeconds(shownDurationTime) > 0)) {
+                infoChanging = true;
+                infoExpected = false;
+                infoSince = now;
+                infoSteadySince = now;
+            } else {
+                takeCiderInfo();
+                infoFade = Math.min(1f, infoFade + dt / 0.18f);
+                float gap = serverProgress - shownBar;
+                shownBar = Math.abs(gap) < 0.002f || Math.abs(gap) > 0.9999f
+                        ? serverProgress : shownBar + gap * Math.min(1f, dt / 0.07f);
+                return infoFade < 1f || shownBar != serverProgress;
+            }
+        }
+        String seen = ciderSong(title, artist) + durationTime;
+        if (!seen.equals(infoSeen)) {
+            infoSeen = seen;
+            infoSteadySince = now;
+        }
+        infoFade = Math.max(0f, infoFade - dt / 0.10f);
+        boolean complete = otherSong && otherLength;
+        long patience = complete ? 130L : (otherSong ? 420L : (infoExpected ? 1300L : 420L));
+        if (infoFade <= 0f && now - infoSteadySince >= Math.min(patience, 130L)
+                && (complete || now - infoSince >= patience)) {
+            infoChanging = false;
+            infoExpected = false;
+            takeCiderInfo();
+        }
+        return true;
+    }
+
     // ---- "Up next" is one sheet: the bar here and TIDAL's queue window share this offset ----
 
     private float ciderSheetTravel;
@@ -5212,7 +5672,7 @@ public final class ExpressivePlayerView extends View {
         boolean changed = ciderBgCover != currentCoverBitmap || ciderBgBlur != blur
                 || !java.util.Arrays.equals(k, ciderBgKey);
         long now = SystemClock.uptimeMillis();
-        if (!changed && dark != ciderBgDark) {
+        if (!changed && dark != ciderBgDark && ciderPageBitmap == null) {
             // Colours glide to the next track's; a few steps are enough for a backdrop
             if (now - ciderBgMadeAt < CIDER_BACKDROP_RECOLOR_MS) {
                 postInvalidateDelayed(CIDER_BACKDROP_RECOLOR_MS);
@@ -5762,16 +6222,21 @@ public final class ExpressivePlayerView extends View {
         ensureCiderPaints();
         float left = titleAreaRect.left;
         float maxW = Math.max(40f * density, titleAreaRect.width());
-        float explicitW = isExplicit ? 22f * density : 0f;
+        float explicitW = shownExplicit ? 22f * density : 0f;
         ciderTitlePaint.setColor(CIDER_FG);
-        String t = TextUtils.ellipsize(title, ciderTitlePaint, Math.max(24f * density, maxW - explicitW),
+        float info = ciderInfoAlpha();
+        int infoLayer = info < 0.995f
+                ? canvas.saveLayerAlpha(left, titleAreaRect.top, left + maxW, titleAreaRect.top + 64f * density,
+                        Math.round(255f * info))
+                : -1;
+        String t = TextUtils.ellipsize(shownTitle, ciderTitlePaint, Math.max(24f * density, maxW - explicitW),
                 TextUtils.TruncateAt.END).toString();
         ciderArtistPaint.setColor(CIDER_FG_2);
-        String a = TextUtils.ellipsize(artist, ciderArtistPaint, maxW, TextUtils.TruncateAt.END).toString();
+        String a = TextUtils.ellipsize(shownArtist, ciderArtistPaint, maxW, TextUtils.TruncateAt.END).toString();
         float titleBase = titleAreaRect.top + 27f * density;
         float artistBase = titleAreaRect.top + 53f * density;
         canvas.drawText(t, left, titleBase, ciderTitlePaint);
-        if (isExplicit && !t.isEmpty()) {
+        if (shownExplicit && !t.isEmpty()) {
             float bs = 15f * density;
             float bl = left + ciderTitlePaint.measureText(t) + 7f * density;
             tempRect.set(bl, titleBase - bs * 0.9f, bl + bs, titleBase - bs * 0.9f + bs);
@@ -5783,6 +6248,9 @@ public final class ExpressivePlayerView extends View {
             canvas.drawText("E", tempRect.centerX(), tempRect.centerY() - (efm.ascent + efm.descent) * 0.5f, explicitPaint);
         }
         canvas.drawText(a, left, artistBase, ciderArtistPaint);
+        if (infoLayer >= 0) {
+            canvas.restoreToCount(infoLayer);
+        }
 
         float favScale = (1f - 0.12f * buttonPress[HIT_FAVORITE]) * heartPopImpulse;
         canvas.save();
@@ -5896,20 +6364,22 @@ public final class ExpressivePlayerView extends View {
 
     private void drawCiderMeta(Canvas canvas, float alpha, float shownProgress) {
         ensureCiderPaints();
-        ciderSmallPaint.setColor(MaterialYouColorEngine.withAlpha(0xFFFFFFFF, 0xC0));
+        float info = ciderInfoAlpha();
+        alpha *= info;
+        ciderSmallPaint.setColor(MaterialYouColorEngine.withAlpha(0xFFFFFFFF, Math.round(0xC0 * info)));
         Paint.FontMetrics fm = ciderSmallPaint.getFontMetrics();
         float base = activeMetaRect.centerY() - (fm.ascent + fm.descent) * 0.5f;
-        String cur = isScrubbing ? computeScrubbedTimeString(shownProgress) : progressTime;
-        int total = parseDurationSeconds(durationTime);
+        String cur = isScrubbing ? computeScrubbedTimeString(shownProgress) : shownProgressTime;
+        int total = parseDurationSeconds(shownDurationTime);
         int now = parseDurationSeconds(cur);
-        String remain = total > 0 ? "-" + formatCiderTime(Math.max(0, total - now)) : durationTime;
+        String remain = total > 0 ? "-" + formatCiderTime(Math.max(0, total - now)) : shownDurationTime;
         ciderSmallPaint.setTextAlign(Paint.Align.LEFT);
         canvas.drawText(stripLeadingZero(cur), activeMetaRect.left, base, ciderSmallPaint);
         ciderSmallPaint.setTextAlign(Paint.Align.RIGHT);
         canvas.drawText(remain, activeMetaRect.right, base, ciderSmallPaint);
 
-        if (alpha > 0.02f && MaterialYouConfig.isCiderShowQualityEnabled() && !badgeText.isEmpty()) {
-            String q = TextUtils.ellipsize(prettyQuality(badgeText), ciderSmallPaint, badgeRect.width() - 14f * density,
+        if (alpha > 0.02f && MaterialYouConfig.isCiderShowQualityEnabled() && !shownBadge.isEmpty()) {
+            String q = TextUtils.ellipsize(prettyQuality(shownBadge), ciderSmallPaint, badgeRect.width() - 14f * density,
                     TextUtils.TruncateAt.END).toString();
             ciderSmallPaint.setTextAlign(Paint.Align.LEFT);
             ciderSmallPaint.setAlpha(Math.round(0xC0 * alpha));
@@ -6342,7 +6812,11 @@ public final class ExpressivePlayerView extends View {
 
     private void drawMorphingCover(Canvas canvas) {
         if (isCiderMode()) {
-            drawCiderCover(canvas);
+            if (isCiderPaging()) {
+                drawCiderHandle(canvas, 1f);
+            } else {
+                drawCiderCover(canvas);
+            }
             return;
         }
         float lr = (layoutMode == PlayerDesktopLayoutSolver.MODE_DESKTOP_LANDSCAPE)
@@ -7189,7 +7663,8 @@ public final class ExpressivePlayerView extends View {
             return shownProgress;
         }
         if (isCiderMode()) {
-            return drawCiderSeekbar(canvas, trackRect, shownProgress);
+            return drawCiderSeekbar(canvas, trackRect,
+                    isScrubbing || SystemClock.uptimeMillis() < scrubHoldUntilMs ? shownProgress : shownBar);
         }
         float thumbX = trackLeft + trackW * shownProgress;
 
@@ -8674,6 +9149,12 @@ public final class ExpressivePlayerView extends View {
                 lastTouchY = y;
                 lastMoveTimeMs = SystemClock.uptimeMillis();
                 activeHitTarget = hit;
+                if (ciderPageAnim != null && ciderPageAnim.isRunning()) {
+                    ciderPageAnim.end();
+                }
+                ciderPageVel = 0f;
+                ciderPageLastX = x;
+                ciderPageLastT = event.getEventTime();
                 coverSwipeCommitted = false;
                 coverPeekCommitFade = 1f;
                 coverPeekDir = 0;
@@ -8797,6 +9278,15 @@ public final class ExpressivePlayerView extends View {
                         }
                     }
 
+                    if (isSwipingCover && canPageCider()) {
+                        long now = event.getEventTime();
+                        ciderPageVel = 0.6f * ciderPageVel
+                                + 0.4f * ((x - ciderPageLastX) * 1000f / Math.max(1L, now - ciderPageLastT));
+                        ciderPageLastX = x;
+                        ciderPageLastT = now;
+                        dragCiderPage(dx);
+                        return true;
+                    }
                     if (isSwipingCover) {
                         coverDragX = dx * 0.56f;
                         if (coverDragX < -1f) {
@@ -8859,6 +9349,12 @@ public final class ExpressivePlayerView extends View {
                     return true;
                 }
 
+                if (wasSwiping && canPageCider()) {
+                    releaseCiderPage(x - downX);
+                    startAnimationLoop();
+                    return true;
+                }
+
                 if (wasSwiping) {
                     float triggerPx = 68f * density;
                     if (finalDragX <= -triggerPx && isNextEnabled) {
@@ -8909,6 +9405,9 @@ public final class ExpressivePlayerView extends View {
                     ExpressivePlayerBridge.dispatchSeekFinished();
                 }
                 activeHitTarget = HIT_NONE;
+                if (isSwipingCover && ciderPageX != 0f) {
+                    settleCiderPage(0f);
+                }
                 transportTapHoldUntilMs[0] = 0L;
                 transportTapHoldUntilMs[1] = 0L;
                 transportTapHoldUntilMs[2] = 0L;
@@ -9307,6 +9806,7 @@ public final class ExpressivePlayerView extends View {
                 if (isNextEnabled) {
                     performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
                     CoverLiquidTransitionRenderer.recordSkipDirection(CoverLiquidTransitionRenderer.DIR_NEXT);
+                    expectCiderSong();
                     ExpressivePlayerBridge.dispatchSimpleEvent(ExpressivePlayerBridge.ACTION_NEXT);
                 }
                 break;
