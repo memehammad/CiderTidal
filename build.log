@@ -1,79 +1,49 @@
-Fetching distribution.
-Downloading https://services.gradle.org/distributions/gradle-9.9.1-bin.zip
-............10%.............20%.............30%.............40%.............50%.............60%.............70%............80%.............90%.............100%
-
-Welcome to Gradle 9.9.1!
-
-Here are the highlights of this release:
- - Performance improvements for Kotlin DSL compilation
- - Test filtering for non-method JUnit Platform tests
- - Wrapper settings preserved on upgrade
- - Predefined groups in the Problems API
-
-For more details see https://docs.gradle.org/9.9.1/release-notes.html
-
 To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/9.9.1/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
 Daemon will be stopped at the end of the build 
-> Task :extensions:tidal:preBuild UP-TO-DATE
 > Task :patches:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :extensions:tidal:preBuild UP-TO-DATE
 > Task :extensions:tidal:preReleaseBuild UP-TO-DATE
 > Task :extensions:tidal:checkReleaseDuplicateClasses
-> Task :extensions:tidal:generateReleaseResources
-> Task :extensions:tidal:packageReleaseResources
-> Task :extensions:tidal:processReleaseNavigationResources
-> Task :extensions:tidal:javaPreCompileRelease
-> Task :extensions:tidal:mergeReleaseArtProfile
-> Task :extensions:tidal:checkReleaseAarMetadata
-> Task :extensions:tidal:mapReleaseSourceSetPaths
-> Task :extensions:tidal:parseReleaseLocalResources
-> Task :extensions:tidal:compileReleaseNavigationResources
-> Task :extensions:tidal:mergeReleaseResources
-> Task :extensions:tidal:createReleaseCompatibleScreenManifests
-> Task :extensions:tidal:extractDeepLinksRelease
-> Task :extensions:tidal:generateReleaseRFile
-> Task :extensions:tidal:processReleaseMainManifest
-> Task :extensions:tidal:compileReleaseKotlin NO-SOURCE
+> Task :extensions:tidal:generateReleaseResources FROM-CACHE
+> Task :extensions:tidal:packageReleaseResources FROM-CACHE
+> Task :extensions:tidal:processReleaseNavigationResources FROM-CACHE
+> Task :patches:compileKotlin FROM-CACHE
+> Task :patches:compileJava NO-SOURCE
 > Task :patches:processTestResources NO-SOURCE
+> Task :extensions:tidal:parseReleaseLocalResources FROM-CACHE
+> Task :extensions:tidal:generateReleaseRFile FROM-CACHE
+> Task :extensions:tidal:compileReleaseKotlin NO-SOURCE
+> Task :extensions:tidal:javaPreCompileRelease FROM-CACHE
 
 > Task :extensions:tidal:compileReleaseJavaWithJavac
 Note: Some input files use or override a deprecated API.
 Note: Recompile with -Xlint:deprecation for details.
 
-> Task :extensions:tidal:processReleaseManifest
-> Task :extensions:tidal:extractProguardFiles
-> Task :extensions:tidal:processReleaseJavaRes NO-SOURCE
-> Task :extensions:tidal:processReleaseManifestForPackage
-> Task :extensions:tidal:mergeReleaseStartupProfile
-> Task :extensions:tidal:processReleaseResources
+> Task :extensions:tidal:mergeReleaseArtProfile
+> Task :extensions:tidal:checkReleaseAarMetadata
+> Task :extensions:tidal:mapReleaseSourceSetPaths
+> Task :extensions:tidal:compileReleaseNavigationResources FROM-CACHE
+> Task :extensions:tidal:mergeReleaseResources FROM-CACHE
+> Task :extensions:tidal:createReleaseCompatibleScreenManifests
+> Task :extensions:tidal:extractDeepLinksRelease FROM-CACHE
+> Task :extensions:tidal:processReleaseMainManifest FROM-CACHE
+> Task :extensions:tidal:processReleaseManifest FROM-CACHE
+> Task :extensions:tidal:processReleaseManifestForPackage FROM-CACHE
+> Task :extensions:tidal:processReleaseResources FROM-CACHE
 > Task :extensions:tidal:expandReleaseArtProfileWildcards
+> Task :extensions:tidal:extractProguardFiles
 > Task :extensions:tidal:mergeReleaseGeneratedProguardFiles
+> Task :extensions:tidal:processReleaseJavaRes NO-SOURCE
+> Task :extensions:tidal:mergeReleaseStartupProfile
 > Task :extensions:tidal:mergeReleaseJavaResource
-> Task :patches:compileKotlin
 > Task :extensions:tidal:minifyReleaseWithR8
 > Task :extensions:tidal:syncExtension
 > Task :patches:processResources
-> Task :patches:compileJava NO-SOURCE
 > Task :patches:classes
 > Task :patches:jar
 > Task :patches:buildAndroid
 > Task :copyMppToDist
-
-> Task :patches:compileTestKotlin
-w: file:///home/runner/work/CiderTidal/CiderTidal/patches/src/test/kotlin/dev/materialtidal/cache/VerifyDynamicCache.kt:107:57 Unchecked cast of 'Class<*>!' to 'Class<out Enum<*>>'.
-w: file:///home/runner/work/CiderTidal/CiderTidal/patches/src/test/kotlin/dev/materialtidal/jam/VerifyJamSession.kt:79:47 Unchecked cast of 'Any!' to 'Array<BooleanArray>'.
-w: file:///home/runner/work/CiderTidal/CiderTidal/patches/src/test/kotlin/dev/materialtidal/jam/VerifyJamSession.kt:104:47 Unchecked cast of 'Any!' to 'Array<BooleanArray>'.
-w: file:///home/runner/work/CiderTidal/CiderTidal/patches/src/test/kotlin/dev/materialtidal/jam/VerifyJamSession.kt:123:47 Unchecked cast of 'Any!' to 'Array<BooleanArray>'.
-w: file:///home/runner/work/CiderTidal/CiderTidal/patches/src/test/kotlin/dev/materialtidal/linn/VerifyLinnProtocol.kt:64:29 Unnecessary non-null assertion (!!) on a non-null receiver of type 'String'.
-w: file:///home/runner/work/CiderTidal/CiderTidal/patches/src/test/kotlin/dev/materialtidal/linn/VerifyLinnProtocol.kt:65:48 Unnecessary non-null assertion (!!) on a non-null receiver of type 'String'.
-w: file:///home/runner/work/CiderTidal/CiderTidal/patches/src/test/kotlin/dev/materialtidal/linn/VerifyLinnProtocol.kt:146:37 Unnecessary non-null assertion (!!) on a non-null receiver of type 'String'.
-w: file:///home/runner/work/CiderTidal/CiderTidal/patches/src/test/kotlin/dev/materialtidal/linn/VerifyLinnProtocol.kt:147:50 Unnecessary non-null assertion (!!) on a non-null receiver of type 'String'.
-w: file:///home/runner/work/CiderTidal/CiderTidal/patches/src/test/kotlin/dev/materialtidal/linn/VerifyLinnProtocol.kt:148:44 Unnecessary non-null assertion (!!) on a non-null receiver of type 'String'.
-w: file:///home/runner/work/CiderTidal/CiderTidal/patches/src/test/kotlin/dev/materialtidal/linn/VerifyLinnProtocol.kt:149:50 Unnecessary non-null assertion (!!) on a non-null receiver of type 'String'.
-w: file:///home/runner/work/CiderTidal/CiderTidal/patches/src/test/kotlin/dev/materialtidal/linn/VerifyLinnProtocol.kt:280:37 Unnecessary non-null assertion (!!) on a non-null receiver of type 'String'.
-w: file:///home/runner/work/CiderTidal/CiderTidal/patches/src/test/kotlin/dev/materialtidal/linn/VerifyLinnProtocol.kt:281:50 Unnecessary non-null assertion (!!) on a non-null receiver of type 'String'.
-w: file:///home/runner/work/CiderTidal/CiderTidal/patches/src/test/kotlin/dev/materialtidal/linn/VerifyLinnProtocol.kt:282:44 Unnecessary non-null assertion (!!) on a non-null receiver of type 'String'.
-w: file:///home/runner/work/CiderTidal/CiderTidal/patches/src/test/kotlin/dev/materialtidal/linn/VerifyLinnProtocol.kt:283:50 Unnecessary non-null assertion (!!) on a non-null receiver of type 'String'.
-
+> Task :patches:compileTestKotlin FROM-CACHE
 > Task :patches:compileTestJava NO-SOURCE
 > Task :patches:testClasses UP-TO-DATE
 
@@ -87,7 +57,7 @@ ALL LINN PROTOCOL UNIT TESTS PASSED.
 
 > Task :patches:generatePatchesList
 Generated /home/runner/work/CiderTidal/CiderTidal/patches-list.json with 23 patch(es) for v0.7.0.
-gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run-1798621941851.json
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run-1798622615361.json
 
 [Incubating] Problems report is available at: file:///home/runner/work/CiderTidal/CiderTidal/build/reports/problems/problems-report.html
 
@@ -97,5 +67,5 @@ You can use '--warning-mode all' to show the individual deprecation warnings and
 
 For more on this, please refer to https://docs.gradle.org/9.9.1/userguide/command_line_interface.html#sec:command_line_warnings in the Gradle documentation.
 
-BUILD SUCCESSFUL in 2m 15s
-34 actionable tasks: 34 executed
+BUILD SUCCESSFUL in 51s
+34 actionable tasks: 19 executed, 15 from cache
