@@ -18,6 +18,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.TreeSet;
 
+import dev.materialtidal.extension.tidal.theme.MaterialYouColorEngine;
 import dev.materialtidal.extension.tidal.theme.MaterialYouConfig;
 
 /**
@@ -30,6 +31,10 @@ public final class CiderTapColor {
     private static final int PATCH = 24;
     /** Reaches over most of a card on Home; the middle half is what counts on a small cover. */
     private static final float REACH_DP = 76f;
+
+    /** How far the whole cover is searched around the finger, and how fine. */
+    private static final float SEARCH_DP = 230f;
+    private static final float STEP_DP = 2f;
 
     private static int tapAccent;
     private static long tapAt;
@@ -78,12 +83,16 @@ public final class CiderTapColor {
                     || !area.intersect(0, 0, decor.getWidth(), decor.getHeight())) {
                 return;
             }
+            readWholeCover(window, decor, x, y, density, mine);
             final float cx = (x - area.left) / area.width();
             final float cy = (y - area.top) / area.height();
             final Bitmap wide = Bitmap.createBitmap(PATCH * 2, PATCH * 2, Bitmap.Config.ARGB_8888);
             PixelCopy.request(window, area, wide, result -> {
                 if (result != PixelCopy.SUCCESS || mine != serial) {
                     return;
+                }
+                if (tapAccent != 0) {
+                    return; // the whole cover was found
                 }
                 int left = Math.max(0, Math.min(PATCH, Math.round(cx * PATCH * 2) - PATCH / 2));
                 int top = Math.max(0, Math.min(PATCH, Math.round(cy * PATCH * 2) - PATCH / 2));
@@ -100,6 +109,91 @@ public final class CiderTapColor {
             }, new Handler(Looper.getMainLooper()));
         } catch (Throwable ignored) {
         }
+    }
+
+    /**
+     * The page's own colour is worked out from the whole cover, so the first one is too: from the finger
+     * outwards to the page background on all sides. Asked for before the small patch, so it answers first.
+     */
+    private static void readWholeCover(Window window, View decor, float x, float y, float density, int mine) {
+        int reach = Math.round(SEARCH_DP * density);
+        final Rect area = new Rect(Math.round(x) - reach, Math.round(y) - reach,
+                Math.round(x) + reach, Math.round(y) + reach);
+        if (!area.intersect(0, 0, decor.getWidth(), decor.getHeight())) {
+            return;
+        }
+        final float step = STEP_DP * density;
+        final int w = Math.max(1, Math.round(area.width() / step));
+        final int h = Math.max(1, Math.round(area.height() / step));
+        final int fx = Math.max(0, Math.min(w - 1, Math.round((x - area.left) / step)));
+        final int fy = Math.max(0, Math.min(h - 1, Math.round((y - area.top) / step)));
+        final boolean atLeft = area.left == 0;
+        final boolean atRight = area.right == decor.getWidth();
+        final int background = MaterialYouColorEngine.getSurfaceBase();
+        final Bitmap shot = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+        PixelCopy.request(window, area, shot, result -> {
+            if (result != PixelCopy.SUCCESS || mine != serial) {
+                return;
+            }
+            int[] px = new int[w * h];
+            shot.getPixels(px, 0, w, 0, 0, w, h);
+            Rect cover = coverAround(px, w, h, fx, fy, background, atLeft, atRight);
+            if (cover == null) {
+                return;
+            }
+            Bitmap sample = Bitmap.createScaledBitmap(Bitmap.createBitmap(shot, cover.left, cover.top,
+                    cover.width(), cover.height()), PATCH, PATCH, true);
+            if (looksLikeCover(sample)) {
+                keep(sample);
+            }
+        }, new Handler(Looper.getMainLooper()));
+    }
+
+    private static Rect coverAround(int[] px, int w, int h, int fx, int fy, int background,
+            boolean atLeft, boolean atRight) {
+        int band = 12;
+        int left = fx;
+        while (left >= 0 && !isGap(px, w, left, fy - band, 1, background, h, band)) left--;
+        int right = fx;
+        while (right < w && !isGap(px, w, right, fy - band, 1, background, h, band)) right++;
+        if ((left < 0 && !atLeft) || (right >= w && !atRight)) {
+            return null;
+        }
+        left++;
+        int width = right - left;
+        if (width * STEP_DP < 40f || width * STEP_DP > 260f) {
+            return null;
+        }
+        int top = fy;
+        while (top >= 0 && !isGap(px, w, fx - band, top, 0, background, h, band)) top--;
+        int bottom = fy;
+        while (bottom < h && !isGap(px, w, fx - band, bottom, 0, background, h, band)) bottom++;
+        top++;
+        int height = bottom - top;
+        if (height < width * 0.6f || height > width * 1.7f) {
+            return null;
+        }
+        return new Rect(left, top, right, bottom);
+    }
+
+    /** Whether a short line across the finger's row (axis 1) or column (axis 0) is plain page background. */
+    private static boolean isGap(int[] px, int w, int x, int y, int axis, int background, int h, int band) {
+        int seen = 0;
+        for (int i = 0; i <= band * 2; i++) {
+            int cx = axis == 0 ? x + i : x;
+            int cy = axis == 0 ? y : y + i;
+            if (cx < 0 || cy < 0 || cx >= w || cy >= h) {
+                continue;
+            }
+            seen++;
+            int c = px[cy * w + cx];
+            if (Math.abs(((c >> 16) & 0xFF) - ((background >> 16) & 0xFF)) > 5
+                    || Math.abs(((c >> 8) & 0xFF) - ((background >> 8) & 0xFF)) > 5
+                    || Math.abs((c & 0xFF) - (background & 0xFF)) > 5) {
+                return false;
+            }
+        }
+        return seen > 0;
     }
 
     private static void keep(Bitmap sample) {
