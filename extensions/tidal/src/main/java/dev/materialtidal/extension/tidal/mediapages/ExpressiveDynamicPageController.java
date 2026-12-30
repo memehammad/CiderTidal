@@ -547,7 +547,9 @@ final class ExpressiveDynamicPageController {
                 tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f);
                 int c = tv.getCurrentTextColor();
                 // keep TIDAL's highlight for the playing track, otherwise white
-                if (android.graphics.Color.saturation(c) < 0.25f) tv.setTextColor(0xFFFFFFFF);
+                float[] hsv = new float[3];
+                android.graphics.Color.colorToHSV(c, hsv);
+                if (hsv[1] < 0.25f) tv.setTextColor(0xFFFFFFFF);
             } else if (id == idArtistName) {
                 String t = tv.getText() != null ? tv.getText().toString().trim() : "";
                 boolean same = !albumArtist.isEmpty() && t.equalsIgnoreCase(albumArtist);
