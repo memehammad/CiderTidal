@@ -383,6 +383,11 @@ public final class MaterialYouConfig {
         return PatchSettingsPrefs.getBoolean(PatchSettingsPrefs.OPT_CIDER_ALBUM_ACTIONS, false);
     }
 
+    /** Let the artwork run up behind the status bar (Cider does; off by default). */
+    public static boolean isCiderArtUnderStatusBar() {
+        return PatchSettingsPrefs.getBoolean(PatchSettingsPrefs.OPT_CIDER_ART_UNDER_STATUS, false);
+    }
+
     public static boolean isCiderShowQualityEnabled() {
         return PatchSettingsPrefs.getBoolean(PatchSettingsPrefs.OPT_CIDER_SHOW_QUALITY, true);
     }

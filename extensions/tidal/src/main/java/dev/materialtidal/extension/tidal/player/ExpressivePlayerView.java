@@ -4680,6 +4680,9 @@ public final class ExpressivePlayerView extends View {
     private float ciderPaintDensity = -1f;
     private boolean ciderBleedActive;
     private boolean ciderLandscape;
+    private boolean ciderBarPull;
+    private boolean ciderBarPullFired;
+    private float ciderBarDownY;
     private Bitmap ciderSoftBitmap;
     private Bitmap ciderSoftSource;
     private final Paint ciderSoftPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
@@ -4868,9 +4871,10 @@ public final class ExpressivePlayerView extends View {
 
         // Artwork: full-bleed from the top edge, or a centred square
         int backdrop = MaterialYouConfig.getCiderBackdrop();
-        if (backdrop == MaterialYouConfig.CIDER_BACKDROP_BLEED && w <= infoTop + 40f * d) {
+        float artTop = MaterialYouConfig.isCiderArtUnderStatusBar() ? 0f : statusBarInsetPx;
+        if (backdrop == MaterialYouConfig.CIDER_BACKDROP_BLEED && artTop + w <= infoTop + 40f * d) {
             ciderBleedActive = true;
-            coverRect.set(0f, 0f, w, w);
+            coverRect.set(0f, artTop, w, artTop + w);
         } else {
             ciderBleedActive = false;
             float availTop = collapseRect.bottom + 14f * d;
@@ -4905,6 +4909,14 @@ public final class ExpressivePlayerView extends View {
                 if (np > 0.004f) {
                     ciderSoftPaint.setAlpha(Math.round(255f * a * np));
                     canvas.drawBitmap(soft, null, coverRect, ciderSoftPaint);
+                    if (!ciderLandscape && coverRect.top > 0.5f) {
+                        // Strip above the artwork (status bar): mirrored soft art, darkened below
+                        canvas.save();
+                        canvas.scale(1f, -1f, 0f, coverRect.top);
+                        bgDrawRect.set(coverRect.left, coverRect.top, coverRect.right, coverRect.top + coverRect.top * 3f);
+                        canvas.drawBitmap(soft, null, bgDrawRect, ciderSoftPaint);
+                        canvas.restore();
+                    }
                     canvas.save();
                     if (ciderLandscape) {
                         float mirrorX = coverRect.right;
@@ -7936,6 +7948,33 @@ public final class ExpressivePlayerView extends View {
     public boolean onTouchEvent(MotionEvent event) {
         float x = event.getX();
         float y = event.getY();
+
+        // Cider: pull the "Playing from" bar up to open Up Next
+        if (isCiderMode() && !ciderLandscape && !isPreviewInstance) {
+            int am = event.getActionMasked();
+            if (am == MotionEvent.ACTION_DOWN) {
+                ciderBarPull = lyricsReveal < 0.05f && bottomCapsuleRect.contains(x, y);
+                ciderBarPullFired = false;
+                ciderBarDownY = y;
+                if (ciderBarPull && getParent() != null) getParent().requestDisallowInterceptTouchEvent(true);
+            } else if (ciderBarPull && !ciderBarPullFired && am == MotionEvent.ACTION_MOVE
+                    && ciderBarDownY - y > 26f * density) {
+                ciderBarPullFired = true;
+                activeHitTarget = HIT_NONE;
+                performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
+                ExpressivePlayerBridge.dispatchSimpleEvent(ExpressivePlayerBridge.ACTION_QUEUE);
+                invalidate();
+                return true;
+            } else if (ciderBarPullFired) {
+                if (am == MotionEvent.ACTION_UP || am == MotionEvent.ACTION_CANCEL) {
+                    ciderBarPull = false;
+                    ciderBarPullFired = false;
+                    java.util.Arrays.fill(buttonPress, 0f);
+                    invalidate();
+                }
+                return true;
+            }
+        }
 
         switch (event.getActionMasked()) {
             case MotionEvent.ACTION_DOWN: {

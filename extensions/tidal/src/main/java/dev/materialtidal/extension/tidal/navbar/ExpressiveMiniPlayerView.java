@@ -1287,11 +1287,11 @@ public final class ExpressiveMiniPlayerView extends View {
             if (split > 2f * d) {
                 ciderStroke.setColor(cream);
                 ciderWavePath.reset();
-                float wl = 10f * d;
-                float amp = 2.6f * d;
+                float wl = 22f * d;
+                float amp = 3.2f * d;
                 ciderWavePath.moveTo(textLeft, waveY);
                 for (float x = 1.5f * d; x < split; x += 1.5f * d) {
-                    float taper = Math.min(1f, (split - x) / (6f * d));
+                    float taper = Math.min(1f, Math.min(x, split - x) / (8f * d));
                     ciderWavePath.lineTo(textLeft + x, waveY - amp * taper * (float) Math.sin(x / wl * Math.PI * 2));
                 }
                 canvas.drawPath(ciderWavePath, ciderStroke);
