@@ -129,6 +129,7 @@ public final class PatchSettingsBottomSheet {
             PatchSettingsPrefs.OPT_CIDER_PAGES,
             PatchSettingsPrefs.OPT_CIDER_ALBUM_ACTIONS,
             PatchSettingsPrefs.OPT_CIDER_ART_UNDER_STATUS,
+            PatchSettingsPrefs.OPT_CIDER_SCROLL_COLLAPSE,
             PatchSettingsPrefs.OPT_PLAYER_COLOR_STYLE,
             PatchSettingsPrefs.OPT_PLAYER_COVER_SWIPE,
             PatchSettingsPrefs.OPT_PLAYER_SQUIGGLY_SEEKBAR,
@@ -1194,6 +1195,17 @@ public final class PatchSettingsBottomSheet {
                     null,
                     MaterialYouConfig::isCiderAlbumActionsEnabled,
                     v -> PatchSettingsPrefs.setBoolean(PatchSettingsPrefs.OPT_CIDER_ALBUM_ACTIONS, v),
+                    RELOAD_NONE,
+                    false,
+                    null
+            ));
+            ciderGroup.add(createToggleRow(
+                    PatchSettingsIcons.ICON_PALETTE,
+                    de ? "Beim Scrollen einklappen" : "Collapse on scroll",
+                    de ? "Leiste und Mini-Player werden beim Runterscrollen kleiner"
+                            : "Shrink the dock and mini player while scrolling down",
+                    MaterialYouConfig::isCiderScrollCollapseEnabled,
+                    v -> PatchSettingsPrefs.setBoolean(PatchSettingsPrefs.OPT_CIDER_SCROLL_COLLAPSE, v),
                     RELOAD_NONE,
                     false,
                     null

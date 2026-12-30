@@ -388,6 +388,11 @@ public final class MaterialYouConfig {
         return PatchSettingsPrefs.getBoolean(PatchSettingsPrefs.OPT_CIDER_ART_UNDER_STATUS, false);
     }
 
+    /** Shrink the dock and fold the mini player into a cover bubble while scrolling down. */
+    public static boolean isCiderScrollCollapseEnabled() {
+        return PatchSettingsPrefs.getBoolean(PatchSettingsPrefs.OPT_CIDER_SCROLL_COLLAPSE, true);
+    }
+
     public static boolean isCiderShowQualityEnabled() {
         return PatchSettingsPrefs.getBoolean(PatchSettingsPrefs.OPT_CIDER_SHOW_QUALITY, true);
     }

@@ -207,6 +207,7 @@ public final class ExpressiveNavbarView extends View {
         }
 
         if (tabChanged) {
+            CiderDockCollapse.setCollapsed(false);
             triggerTabImpulse(prevIdx, normalized);
         }
 
@@ -219,6 +220,95 @@ public final class ExpressiveNavbarView extends View {
         resetSpringsImmediate();
         invalidate();
     }
+
+    /** Weight of the selected tab: the label's share disappears as the dock collapses. */
+    private float activeExtra() {
+        return EXTRA_ACTIVE_WEIGHT * (1f - collapse);
+    }
+
+    void onCollapseChanged() {
+        collapse = CiderDockCollapse.get();
+        computeNormalizedTargetPillBounds(getActiveVisualTab());
+        pillLeftPos = pillTargetLeft;
+        pillRightPos = pillTargetRight;
+        pillLeftVel = 0f;
+        pillRightVel = 0f;
+        invalidate();
+    }
+
+    private boolean isBubbleVisible() {
+        ExpressiveMiniPlayerView mini = ExpressiveScaffoldBridge.getActiveMiniPlayer();
+        return collapse > 0.01f && mini != null && mini.hasTrack();
+    }
+
+    /** Where the cover bubble sits once fully collapsed, in this view's coordinates. */
+    void getBubbleRect(RectF out) {
+        float size = CIDER_DOCK_H_DP * density;
+        float dockW = ciderCollapsedDockWidth();
+        float gap = CIDER_BUBBLE_GAP_DP * density;
+        float left = (getWidth() - (dockW + gap + size)) * 0.5f + dockW + gap;
+        float top = TOP_PAD_DP * density + (CAPSULE_HEIGHT_DP * density - size) * 0.5f;
+        out.set(left, top, left + size, top + size);
+    }
+
+    private float ciderCollapsedDockWidth() {
+        return ((leftTabs.size() + 1) * 54f + 8f) * density;
+    }
+
+    private void drawCiderBubble(Canvas canvas) {
+        if (!isBubbleVisible()) {
+            bubbleRect.setEmpty();
+            return;
+        }
+        getBubbleRect(bubbleRect);
+        float show = Math.max(0f, Math.min(1f, (collapse - 0.55f) / 0.45f));
+        if (show <= 0f) {
+            return;
+        }
+        ExpressiveMiniPlayerView mini = ExpressiveScaffoldBridge.getActiveMiniPlayer();
+        float cx = bubbleRect.centerX();
+        float cy = bubbleRect.centerY();
+        float r = bubbleRect.width() * 0.5f;
+        float s = (0.8f + 0.2f * show) * (bubblePressed ? 0.93f : 1f);
+        int layer = show < 0.995f
+                ? canvas.saveLayerAlpha(cx - r * 1.2f, cy - r * 1.2f, cx + r * 1.2f, cy + r * 1.2f,
+                        Math.round(255f * show))
+                : canvas.save();
+        canvas.scale(s, s, cx, cy);
+        int tint = mini.getCiderTint();
+        ExpressiveCoverShapes.buildStaticShapePath(iconPath, bubbleScratch, cx, cy, r,
+                ExpressiveCoverShapes.SHAPE_SOFT_BURST);
+        fillPaint.setStyle(Paint.Style.FILL);
+        fillPaint.setColor(MaterialYouColorEngine.blendRgb(tint, 0xFFFFFFFF, 0.55f));
+        canvas.drawPath(iconPath, fillPaint);
+        ExpressiveCoverShapes.buildStaticShapePath(iconPath, bubbleScratch, cx, cy, r - 2.5f * density,
+                ExpressiveCoverShapes.SHAPE_SOFT_BURST);
+        android.graphics.Bitmap art = mini.getCurrentArtworkBitmap();
+        if (art != null && !art.isRecycled()) {
+            android.graphics.BitmapShader sh = new android.graphics.BitmapShader(
+                    art, android.graphics.Shader.TileMode.CLAMP, android.graphics.Shader.TileMode.CLAMP);
+            float k = bubbleRect.width() / Math.max(1f, Math.min(art.getWidth(), art.getHeight()));
+            bubbleMatrix.setScale(k, k);
+            bubbleMatrix.postTranslate(cx - art.getWidth() * k * 0.5f, cy - art.getHeight() * k * 0.5f);
+            sh.setLocalMatrix(bubbleMatrix);
+            bubblePaint.setShader(sh);
+            canvas.drawPath(iconPath, bubblePaint);
+            bubblePaint.setShader(null);
+        } else {
+            fillPaint.setColor(MaterialYouColorEngine.blendRgb(tint, 0xFF000000, 0.6f));
+            canvas.drawPath(iconPath, fillPaint);
+        }
+        canvas.restoreToCount(layer);
+    }
+
+    private static final float CIDER_DOCK_H_DP = 56f;
+    private static final float CIDER_BUBBLE_GAP_DP = 8f;
+    private float collapse = CiderDockCollapse.get();
+    private boolean bubblePressed;
+    private final RectF bubbleRect = new RectF();
+    private final android.graphics.Matrix bubbleMatrix = new android.graphics.Matrix();
+    private final Paint bubblePaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+    private final ExpressiveCoverShapes.Scratch bubbleScratch = new ExpressiveCoverShapes.Scratch();
 
     void onMiniPlayerPresenceChanged(boolean visible) {
         if (lastKnownMiniVisible == visible) {
@@ -284,10 +374,10 @@ public final class ExpressiveNavbarView extends View {
         if (activeIdx < 0) {
             return;
         }
-        float totalWeight = count + EXTRA_ACTIVE_WEIGHT;
+        float totalWeight = count + activeExtra();
         float cursor = 0f;
         for (int i = 0; i < count; i++) {
-            float w = 1f + (i == activeIdx ? EXTRA_ACTIVE_WEIGHT : 0f);
+            float w = 1f + (i == activeIdx ? activeExtra() : 0f);
             float fracW = w / totalWeight;
             if (i == activeIdx) {
                 pillTargetLeft = cursor;
@@ -596,12 +686,14 @@ public final class ExpressiveNavbarView extends View {
         boolean cider = MaterialYouConfig.isCiderPlayerEnabled();
         if (cider) {
             // Cider dock: one compact centred pill; search sits inside it as the last slot
-            float ciderH = Math.min(capH, 56f * density);
+            float ciderH = Math.min(capH, CIDER_DOCK_H_DP * density);
             float dockTop = top + (capH - ciderH) * 0.5f;
             int slots = leftTabs.size() + 1;
             float dockW = Math.min(w - 2f * 40f * density, (slots * 54f + 60f) * density);
-            float dockLeft = (w - dockW) * 0.5f + capsuleMomentumX * 0.5f;
-            float searchW = 50f * density;
+            float bubbleSpace = isBubbleVisible() ? ciderH + CIDER_BUBBLE_GAP_DP * density : 0f;
+            dockW += (ciderCollapsedDockWidth() - dockW) * collapse;
+            float dockLeft = (w - dockW - bubbleSpace * collapse) * 0.5f + capsuleMomentumX * 0.5f;
+            float searchW = (50f + 4f * collapse) * density;
             capsuleRect.set(dockLeft, dockTop, dockLeft + dockW - searchW, dockTop + ciderH);
             searchRect.set(capsuleRect.right, dockTop, dockLeft + dockW, dockTop + ciderH);
             top = dockTop;
@@ -681,14 +773,14 @@ public final class ExpressiveNavbarView extends View {
         int count = leftTabs.size();
         float totalW = 0f;
         for (int i = 0; i < count; i++) {
-            totalW += 1f + EXTRA_ACTIVE_WEIGHT * Math.max(0f, slotFrac[i]);
+            totalW += 1f + activeExtra() * Math.max(0f, slotFrac[i]);
         }
         float cursorX = usableLeft;
         float centerY = capsuleRect.centerY();
 
         for (int i = 0; i < count; i++) {
             TabItem item = leftTabs.get(i);
-            float weight = 1f + EXTRA_ACTIVE_WEIGHT * Math.max(0f, slotFrac[i]);
+            float weight = 1f + activeExtra() * Math.max(0f, slotFrac[i]);
             float slotW = usableWidth * (weight / Math.max(0.01f, totalW));
             slotLeftX[i] = cursorX;
             slotRightX[i] = cursorX + slotW;
@@ -738,6 +830,7 @@ public final class ExpressiveNavbarView extends View {
             drawSearchIcon(canvas, searchRect.centerX(), searchRect.centerY(), 10.5f * density,
                     MaterialYouColorEngine.blendRgb(inactiveContentColor, activeContentColor, sf));
             canvas.restore();
+            drawCiderBubble(canvas);
             return;
         }
 
@@ -799,7 +892,8 @@ public final class ExpressiveNavbarView extends View {
             textW = textPaint.measureText(item.label);
         }
 
-        float labelReveal = Math.max(0f, Math.min(1f, (f - 0.22f) / 0.78f));
+        float labelReveal = Math.max(0f, Math.min(1f, (f - 0.22f) / 0.78f))
+                * Math.max(0f, 1f - collapse * 1.6f);
         float groupWidth = iconRadius * 2f + labelReveal * (gapBetweenIconAndText + textW);
         float groupLeft = slotCenter - groupWidth * 0.5f;
         float iconCenterX = groupLeft + iconRadius;
@@ -1018,7 +1112,7 @@ public final class ExpressiveNavbarView extends View {
         if (y < capsuleRect.top - 8f * density || y > capsuleRect.bottom + 8f * density) {
             return null;
         }
-        if (x >= searchRect.left - 4f * density) {
+        if (x >= searchRect.left - 4f * density && x <= searchRect.right + 12f * density) {
             return TAB_SEARCH;
         }
         if (x <= capsuleRect.right + 4f * density) {
@@ -1031,8 +1125,27 @@ public final class ExpressiveNavbarView extends View {
     public boolean onTouchEvent(MotionEvent event) {
         float x = event.getX();
         float y = event.getY();
+        if (bubblePressed && event.getActionMasked() != MotionEvent.ACTION_DOWN) {
+            int act = event.getActionMasked();
+            if (act == MotionEvent.ACTION_UP || act == MotionEvent.ACTION_CANCEL) {
+                bubblePressed = false;
+                invalidate();
+                if (act == MotionEvent.ACTION_UP) {
+                    performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
+                    ExpressiveScaffoldBridge.dispatchMiniPlayerOpenFull();
+                }
+            }
+            return true;
+        }
         switch (event.getActionMasked()) {
             case MotionEvent.ACTION_DOWN: {
+                bubblePressed = collapse > 0.5f && !bubbleRect.isEmpty()
+                        && x >= bubbleRect.left - 4f * density && y >= bubbleRect.top - 8f * density
+                        && x <= bubbleRect.right + 12f * density && y <= bubbleRect.bottom + 8f * density;
+                if (bubblePressed) {
+                    invalidate();
+                    return true;
+                }
                 String hit = hitTestTab(x, y);
                 if (hit != null) {
                     pressedTab = hit;

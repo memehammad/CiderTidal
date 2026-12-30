@@ -140,6 +140,7 @@ public final class ExpressiveScaffoldBridge {
 
     public static View createNavbarView(Context context) {
         ExpressiveNavbarView view = new ExpressiveNavbarView(context);
+        CiderDockCollapse.registerNavbar(view);
         activeNavbarRef = new WeakReference<>(view);
         applyTabState(view, latestTabState);
         view.post(() -> ExpressiveProgressiveBlurOverlayView.attachFromScaffoldDescendant(view));
@@ -150,6 +151,7 @@ public final class ExpressiveScaffoldBridge {
         if (view instanceof ExpressiveNavbarView) {
             ExpressiveNavbarView nav = (ExpressiveNavbarView) view;
             activeNavbarRef = new WeakReference<>(nav);
+            CiderDockCollapse.registerNavbar(nav);
             applyTabState(nav, latestTabState);
             nav.post(() -> ExpressiveProgressiveBlurOverlayView.attachFromScaffoldDescendant(nav));
         }
@@ -157,6 +159,7 @@ public final class ExpressiveScaffoldBridge {
 
     public static View createMiniPlayerView(Context context) {
         ExpressiveMiniPlayerView view = new ExpressiveMiniPlayerView(context);
+        CiderDockCollapse.registerMiniPlayer(view);
         activeMiniPlayerRef = new WeakReference<>(view);
         applyMiniState(view, latestMiniState);
         return view;
@@ -166,6 +169,7 @@ public final class ExpressiveScaffoldBridge {
         if (view instanceof ExpressiveMiniPlayerView) {
             ExpressiveMiniPlayerView mp = (ExpressiveMiniPlayerView) view;
             activeMiniPlayerRef = new WeakReference<>(mp);
+            CiderDockCollapse.registerMiniPlayer(mp);
             applyMiniState(mp, latestMiniState);
         }
     }
@@ -462,6 +466,14 @@ public final class ExpressiveScaffoldBridge {
 
     public static boolean getLatestMiniPlayerExplicit() {
         return latestMiniExplicit;
+    }
+
+    static ExpressiveNavbarView getActiveNavbar() {
+        return activeNavbarRef.get();
+    }
+
+    static ExpressiveMiniPlayerView getActiveMiniPlayer() {
+        return activeMiniPlayerRef.get();
     }
 
     static void notifyDockMiniPlayerPresenceChanged(boolean visible) {

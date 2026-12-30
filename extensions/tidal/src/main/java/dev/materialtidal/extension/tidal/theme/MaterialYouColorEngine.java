@@ -3720,7 +3720,7 @@ public final class MaterialYouColorEngine {
             if (existing == null || existing instanceof TouchTrackingWindowCallback) {
                 return;
             }
-            window.setCallback(new TouchTrackingWindowCallback(existing));
+            window.setCallback(new TouchTrackingWindowCallback(existing, window));
         } catch (Throwable ignored) {
         }
     }
@@ -3728,8 +3728,11 @@ public final class MaterialYouColorEngine {
     private static final class TouchTrackingWindowCallback implements Window.Callback {
         private final Window.Callback wrapped;
 
-        TouchTrackingWindowCallback(Window.Callback wrapped) {
+        private final java.lang.ref.WeakReference<Window> windowRef;
+
+        TouchTrackingWindowCallback(Window.Callback wrapped, Window window) {
             this.wrapped = wrapped;
+            this.windowRef = new java.lang.ref.WeakReference<>(window);
         }
 
         @Override
@@ -3748,6 +3751,14 @@ public final class MaterialYouColorEngine {
                 int action = event.getActionMasked();
                 if (action == MotionEvent.ACTION_DOWN || action == MotionEvent.ACTION_UP) {
                     recordLastTouchScreenPoint(event.getRawX(), event.getRawY());
+                }
+                try {
+                    Window window = windowRef.get();
+                    if (window != null) {
+                        dev.materialtidal.extension.tidal.navbar.CiderDockCollapse
+                                .onWindowTouch(window.peekDecorView(), event);
+                    }
+                } catch (Throwable ignored) {
                 }
             }
             return wrapped.dispatchTouchEvent(event);

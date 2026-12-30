@@ -760,6 +760,38 @@ public final class ExpressiveMiniPlayerView extends View {
         return (22f * (1f - clampedMorph) + 15f * clampedMorph) * density;
     }
 
+    boolean hasTrack() {
+        return hasMedia;
+    }
+
+    int getCiderTint() {
+        return resolveCurrentAccentStrength() > 0.01f ? resolveCurrentAccentRgb() : 0xFF8A7A6E;
+    }
+
+    private final RectF ciderBubbleRect = new RectF();
+    private final int[] ciderLocA = new int[2];
+    private final int[] ciderLocB = new int[2];
+
+    /** Folds the card towards the cover bubble that the dock shows while collapsed. */
+    private void applyCiderCollapse(float c) {
+        ExpressiveNavbarView nav = ExpressiveScaffoldBridge.getActiveNavbar();
+        if (nav == null || nav.getWidth() <= 0) {
+            return;
+        }
+        nav.getBubbleRect(ciderBubbleRect);
+        nav.getLocationInWindow(ciderLocA);
+        getLocationInWindow(ciderLocB);
+        ciderBubbleRect.offset(ciderLocA[0] - ciderLocB[0], ciderLocA[1] - ciderLocB[1]);
+        // Width folds first, then the card drops into the dock row
+        float wx = Math.min(1f, c * 1.35f);
+        float wy = c * c;
+        cardRect.set(
+                cardRect.left + (ciderBubbleRect.left - cardRect.left) * wx,
+                cardRect.top + (ciderBubbleRect.top - cardRect.top) * wy,
+                cardRect.right + (ciderBubbleRect.right - cardRect.right) * wx,
+                cardRect.bottom + (ciderBubbleRect.bottom - cardRect.bottom) * wy);
+    }
+
     float getCurrentCardScale() {
         return cardScale;
     }
@@ -956,7 +988,20 @@ public final class ExpressiveMiniPlayerView extends View {
         canvas.scale(totalScale, totalScale, cardRect.centerX(), cardRect.centerY());
 
         if (MaterialYouConfig.isCiderPlayerEnabled()) {
-            drawCiderMini(canvas, cardH, accentRgb, accentStrength);
+            float fold = CiderDockCollapse.get();
+            float shown = 1f - Math.max(0f, Math.min(1f, (fold - 0.7f) / 0.3f));
+            if (fold > 0.001f) {
+                applyCiderCollapse(fold);
+            }
+            if (shown > 0.01f) {
+                int foldLayer = shown < 0.995f
+                        ? canvas.saveLayerAlpha(cardRect.left - 8f * density, cardRect.top - 8f * density,
+                                cardRect.right + 8f * density, cardRect.bottom + 8f * density,
+                                Math.round(255f * shown))
+                        : canvas.save();
+                drawCiderMini(canvas, cardRect.height(), accentRgb, accentStrength, fold);
+                canvas.restoreToCount(foldLayer);
+            }
             if (layerSave != -1) {
                 canvas.restoreToCount(layerSave);
             } else {
@@ -1204,7 +1249,7 @@ public final class ExpressiveMiniPlayerView extends View {
     private final android.text.TextPaint ciderMiniArtist = new android.text.TextPaint(Paint.ANTI_ALIAS_FLAG);
     private final Paint ciderStroke = new Paint(Paint.ANTI_ALIAS_FLAG);
 
-    private void drawCiderMini(Canvas canvas, float cardH, int accentRgb, float accentStrength) {
+    private void drawCiderMini(Canvas canvas, float cardH, int accentRgb, float accentStrength, float fold) {
         float d = density;
         int tint = accentStrength > 0.01f ? accentRgb : 0xFF8A7A6E;
         int bg = MaterialYouColorEngine.blendRgb(desaturate(tint, 0.45f), 0xFF262422, 0.55f);
@@ -1241,6 +1286,15 @@ public final class ExpressiveMiniPlayerView extends View {
             canvas.drawBitmap(currentBitmap, null, artRect, artPaint);
         }
         canvas.restore();
+
+        // Folding into the bubble: controls and text go first, only the cover travels
+        float detail = 1f - Math.max(0f, Math.min(1f, fold / 0.45f));
+        if (detail <= 0.01f) {
+            return;
+        }
+        int detailLayer = detail < 0.995f
+                ? canvas.saveLayerAlpha(cardRect, Math.round(255f * detail))
+                : canvas.save();
 
         // Next (plain icon) and play (peach rounded square)
         float nextW = 38f * d;
@@ -1297,6 +1351,7 @@ public final class ExpressiveMiniPlayerView extends View {
                 canvas.drawPath(ciderWavePath, ciderStroke);
             }
         }
+        canvas.restoreToCount(detailLayer);
     }
 
     private static int desaturate(int rgb, float amount) {
@@ -1654,6 +1709,9 @@ public final class ExpressiveMiniPlayerView extends View {
     public boolean onTouchEvent(MotionEvent event) {
         if (!hasMedia) {
             return false;
+        }
+        if (event.getActionMasked() == MotionEvent.ACTION_DOWN && CiderDockCollapse.get() > 0.3f) {
+            return false; // folded away: touches belong to the page
         }
         float x = event.getX();
         float y = event.getY();

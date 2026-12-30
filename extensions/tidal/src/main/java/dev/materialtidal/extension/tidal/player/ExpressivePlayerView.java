@@ -3604,6 +3604,11 @@ public final class ExpressivePlayerView extends View {
         }
         super.onDetachedFromWindow();
         removeCallbacks(frameTick);
+        removeCallbacks(ciderBarReset);
+        if (ciderBarAnim != null) ciderBarAnim.cancel();
+        ciderBarOffset = 0f;
+        ciderBarPull = false;
+        ciderBarPullFired = false;
         isAnimating = false;
         if (!isPreviewInstance) {
             JamSessionManager.removeListener(jamStateListener);
@@ -4209,7 +4214,9 @@ public final class ExpressivePlayerView extends View {
 
             canvas.save();
             canvas.translate(0f, lyricsReveal * 28f * density);
-            drawBottomCapsule(canvas);
+            if (!isCiderBarLifted()) {
+                drawBottomCapsule(canvas);
+            }
             canvas.restore();
 
             if (npSave >= 0) {
@@ -4235,6 +4242,11 @@ public final class ExpressivePlayerView extends View {
 
         // 7. Morphed Primary Transport Row (Previous, Play/Pause Squircle, Next)
         drawTransportControls(canvas);
+
+        // 8. Cider: while "Playing from" is pulled up it is a sheet that covers the controls
+        if (isCiderBarLifted()) {
+            drawCiderLiftedBar(canvas, w, h);
+        }
 
         if (!isPreviewInstance && isRestingExpanded
                 && (currentCoverBitmap != null || coverId == null || coverId.isEmpty())) {
@@ -4689,24 +4701,85 @@ public final class ExpressivePlayerView extends View {
     private float ciderBarOffset;
     private android.animation.ValueAnimator ciderBarAnim;
 
-    private void animateCiderBarBack() {
+    private boolean isCiderBarLifted() {
+        return isCiderMode() && !ciderLandscape && ciderBarOffset > 0.5f;
+    }
+
+    private final Runnable ciderBarReset = this::animateCiderBarBack;
+
+    private void animateCiderBarTo(float target, long duration, android.animation.TimeInterpolator curve) {
         if (ciderBarAnim != null) ciderBarAnim.cancel();
-        if (ciderBarOffset <= 0.5f) { ciderBarOffset = 0f; return; }
-        ciderBarAnim = android.animation.ValueAnimator.ofFloat(ciderBarOffset, 0f);
-        ciderBarAnim.setDuration(320);
-        ciderBarAnim.setInterpolator(new android.view.animation.OvershootInterpolator(0.8f));
+        ciderBarAnim = android.animation.ValueAnimator.ofFloat(ciderBarOffset, target);
+        ciderBarAnim.setDuration(duration);
+        ciderBarAnim.setInterpolator(curve);
         ciderBarAnim.addUpdateListener(an -> {
-            ciderBarOffset = (float) an.getAnimatedValue();
+            ciderBarOffset = Math.max(0f, (float) an.getAnimatedValue());
             invalidate();
         });
         ciderBarAnim.start();
     }
+
+    private void animateCiderBarBack() {
+        removeCallbacks(ciderBarReset);
+        if (ciderBarOffset <= 0.5f) {
+            ciderBarOffset = 0f;
+            invalidate();
+            return;
+        }
+        animateCiderBarTo(0f, 300L, new android.view.animation.DecelerateInterpolator(1.8f));
+    }
+
+    /** Carries on upwards while the real queue sheet slides in, then settles unseen behind it. */
+    private void animateCiderBarOpen() {
+        animateCiderBarTo(Math.max(ciderBarOffset, 260f * density), 220L,
+                new android.view.animation.DecelerateInterpolator(1.4f));
+        removeCallbacks(ciderBarReset);
+        postDelayed(ciderBarReset, 650L);
+    }
+
+    /**
+     * The "Playing from" bar while it is pulled: it follows the finger, always reaches the bottom of
+     * the screen, and is backed by the page backdrop so nothing underneath shows through it.
+     */
+    private void drawCiderLiftedBar(Canvas canvas, int w, int h) {
+        float off = ciderBarOffset;
+        float k = Math.min(1f, off / CIDER_BAR_ARM_DP / density);
+        float r = 28f * density;
+        RectF b = bottomCapsuleRect;
+        float top = b.top - off;
+
+        ciderSheetPath.reset();
+        ciderSheetPath.addRoundRect(0f, top, w, h + r, r, r, Path.Direction.CW);
+
+        // Controls step back a little as the sheet comes up
+        fillPaint.setShader(null);
+        fillPaint.setStyle(Paint.Style.FILL);
+        fillPaint.setColor(MaterialYouColorEngine.withAlpha(0xFF000000, Math.round(0x38 * k)));
+        canvas.drawRect(0f, 0f, w, h, fillPaint);
+
+        canvas.save();
+        canvas.clipPath(ciderSheetPath);
+        drawCiderBackground(canvas, w, h, 1f);
+        canvas.drawColor(MaterialYouColorEngine.withAlpha(0xFFFFFFFF, Math.round(0x17 + 0x10 * k)));
+        canvas.translate(0f, -off);
+        drawCiderBarContent(canvas, k);
+
+        // Revealed under the row: what letting go will do
+        float hint = smoothstep(0.35f, 1f, k);
+        if (hint > 0.01f) {
+            boolean de = "de".equals(Locale.getDefault().getLanguage());
+            ciderBarBoldPaint.setColor(MaterialYouColorEngine.withAlpha(CIDER_FG, Math.round(255f * hint)));
+            canvas.drawText(de ? "Als N\u00e4chstes" : "Up Next", ciderBarTextRect.left,
+                    ciderBarTextRect.bottom + 34f * density + (1f - hint) * 10f * density, ciderBarBoldPaint);
+        }
+        canvas.restore();
+    }
+
+    private static final float CIDER_BAR_ARM_DP = 90f;
+    private final Path ciderSheetPath = new Path();
     private Bitmap ciderSoftBitmap;
     private Bitmap ciderSoftSource;
     private final Paint ciderSoftPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
-    private LinearGradient ciderFadeShader;
-    private float ciderFadeShaderTop = -1f;
-    private float ciderFadeShaderBottom = -1f;
 
     private boolean isCiderMode() {
         return layoutMode != PlayerDesktopLayoutSolver.MODE_DESKTOP_LANDSCAPE
@@ -5079,25 +5152,37 @@ public final class ExpressivePlayerView extends View {
             canvas.drawRect(fL, art.top - 1f, art.right + 2f, art.bottom + 1f, ciderFadePaint);
             ciderFadePaint.setXfermode(null);
             ciderFadePaint.setShader(null);
-            ciderFadeShader = null;
             return;
         }
-        float fTop = art.top + art.height() * 0.62f;
-        float fBot = art.bottom;
-        if (ciderFadeShader == null || fTop != ciderFadeShaderTop || fBot != ciderFadeShaderBottom) {
-            ciderFadeShaderTop = fTop;
-            ciderFadeShaderBottom = fBot;
-            ciderFadeShader = new LinearGradient(0f, fTop, 0f, fBot,
-                    new int[]{0x00000000, 0x80000000, 0xFF000000}, new float[]{0f, 0.5f, 1f},
-                    Shader.TileMode.CLAMP);
-        }
-        ciderFadePaint.setShader(ciderFadeShader);
         ciderFadePaint.setXfermode(CIDER_DST_OUT);
         ciderFadePaint.setAlpha(Math.round(255f * Math.max(0f, Math.min(1f, amount))));
-        canvas.drawRect(art.left - 1f, fTop, art.right + 1f, fBot + 2f, ciderFadePaint);
+        float fTop = art.top + art.height() * 0.58f;
+        ciderFadePaint.setShader(ciderEaseGradient(fTop, art.bottom));
+        canvas.drawRect(art.left - 1f, fTop, art.right + 1f, art.bottom + 2f, ciderFadePaint);
+        if (coverRect.top > 0.5f) {
+            // Artwork that starts below the status bar melts upwards the same way
+            float fIn = art.top + art.height() * 0.26f;
+            ciderFadePaint.setShader(ciderEaseGradient(fIn, art.top));
+            canvas.drawRect(art.left - 1f, art.top - 2f, art.right + 1f, fIn, ciderFadePaint);
+        }
         ciderFadePaint.setXfermode(null);
         ciderFadePaint.setShader(null);
     }
+
+    /** Vertical clear-to-opaque gradient with an eased curve, so neither end shows as a line. */
+    private static LinearGradient ciderEaseGradient(float from, float to) {
+        int n = CIDER_EASE_STOPS;
+        int[] colors = new int[n];
+        float[] stops = new float[n];
+        for (int i = 0; i < n; i++) {
+            float t = i / (float) (n - 1);
+            stops[i] = t;
+            colors[i] = Math.round(255f * t * t * (3f - 2f * t)) << 24;
+        }
+        return new LinearGradient(0f, from, 0f, to, colors, stops, Shader.TileMode.CLAMP);
+    }
+
+    private static final int CIDER_EASE_STOPS = 9;
 
     private static final PorterDuffXfermode CIDER_DST_OUT = new PorterDuffXfermode(PorterDuff.Mode.DST_OUT);
 
@@ -5453,12 +5538,17 @@ public final class ExpressivePlayerView extends View {
         RectF b = bottomCapsuleRect;
         float r = 28f * density;
         drawAsymmetricRoundRect(canvas, b, r, r, 0f, 0f, CIDER_BAR_BG);
+        drawCiderBarContent(canvas, 0f);
+    }
 
-        float hw = 18f * density;
+    /** Grabber, source text and icons; pull is 0 at rest and 1 once letting go opens Up Next. */
+    private void drawCiderBarContent(Canvas canvas, float pull) {
+        RectF b = bottomCapsuleRect;
+        float hw = (18f + 10f * pull) * density;
         float hh = 4f * density;
         ciderRect.set(b.centerX() - hw, b.top + 10f * density, b.centerX() + hw, b.top + 10f * density + hh);
         fillPaint.setStyle(Paint.Style.FILL);
-        fillPaint.setColor(0x66FFFFFF);
+        fillPaint.setColor(MaterialYouColorEngine.withAlpha(0xFFFFFFFF, Math.round(0x66 + 0x80 * pull)));
         canvas.drawRoundRect(ciderRect, hh * 0.5f, hh * 0.5f, fillPaint);
 
         String src = sourceName != null ? sourceName.trim() : "";
@@ -6867,24 +6957,7 @@ public final class ExpressivePlayerView extends View {
 
     private void drawBottomCapsule(Canvas canvas) {
         if (isCiderMode()) {
-            float off = ciderLandscape ? 0f : ciderBarOffset;
-            if (off > 0.5f) {
-                canvas.save();
-                canvas.translate(0f, -off * 0.55f);
-                drawCiderBottomBar(canvas);
-                canvas.restore();
-                // Grabber stretches as it is pulled
-                float k = Math.min(1f, off / (90f * density));
-                float hw = (18f + 14f * k) * density;
-                float cy = bottomCapsuleRect.top - off * 0.55f - 6f * density;
-                ciderRect.set(bottomCapsuleRect.centerX() - hw, cy - 2.5f * density,
-                        bottomCapsuleRect.centerX() + hw, cy + 2.5f * density);
-                fillPaint.setStyle(Paint.Style.FILL);
-                fillPaint.setColor(MaterialYouColorEngine.withAlpha(0xFFFFFFFF, Math.round(0x60 + 0x9F * k)));
-                canvas.drawRoundRect(ciderRect, 2.5f * density, 2.5f * density, fillPaint);
-            } else {
-                drawCiderBottomBar(canvas);
-            }
+            drawCiderBottomBar(canvas);
             return;
         }
         // Outer floating capsule frame
@@ -8070,6 +8143,8 @@ public final class ExpressivePlayerView extends View {
                     && ciderBarDownY - y > 10f * density) {
                 // Start dragging: the bar now follows the finger
                 ciderBarPullFired = true;
+                removeCallbacks(ciderBarReset);
+                if (ciderBarAnim != null) ciderBarAnim.cancel();
                 activeHitTarget = HIT_NONE;
                 java.util.Arrays.fill(buttonPress, 0f);
             }
@@ -8083,21 +8158,23 @@ public final class ExpressivePlayerView extends View {
                     float raw = Math.max(0f, ciderBarDownY - y - 10f * density);
                     float max = 160f * density;
                     float pull = raw < max ? raw : max + (raw - max) * 0.25f;
-                    boolean wasArmed = ciderBarOffset >= 90f * density;
+                    boolean wasArmed = ciderBarOffset >= CIDER_BAR_ARM_DP * density;
                     ciderBarOffset = pull;
-                    if (!wasArmed && pull >= 90f * density) {
+                    if (!wasArmed && pull >= CIDER_BAR_ARM_DP * density) {
                         performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
                     }
                     invalidate();
                 } else if (am == MotionEvent.ACTION_UP || am == MotionEvent.ACTION_CANCEL) {
                     boolean open = am == MotionEvent.ACTION_UP
-                            && (ciderBarOffset >= 90f * density
+                            && (ciderBarOffset >= CIDER_BAR_ARM_DP * density
                                 || (ciderBarVel > 1100f * density / 3f && ciderBarOffset > 24f * density));
                     if (open) {
                         performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK);
                         ExpressivePlayerBridge.dispatchSimpleEvent(ExpressivePlayerBridge.ACTION_QUEUE);
+                        animateCiderBarOpen();
+                    } else {
+                        animateCiderBarBack();
                     }
-                    animateCiderBarBack();
                     ciderBarPull = false;
                     ciderBarPullFired = false;
                     invalidate();

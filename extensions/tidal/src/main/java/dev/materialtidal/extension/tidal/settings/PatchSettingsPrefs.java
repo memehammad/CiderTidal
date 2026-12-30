@@ -143,7 +143,9 @@ public final class PatchSettingsPrefs {
     public static final int OPT_CIDER_ALBUM_ACTIONS = 100;
     public static final int OPT_CIDER_ART_UNDER_STATUS = 101;
 
-    public static final int OPT_COUNT = 102;
+    public static final int OPT_CIDER_SCROLL_COLLAPSE = 102;
+
+    public static final int OPT_COUNT = 103;
 
     private static final int TYPE_NONE = 0;
     private static final int TYPE_BOOL = 1;
@@ -255,6 +257,7 @@ public final class PatchSettingsPrefs {
             "cider_pages",
             "cider_album_actions",
             "cider_art_under_status",
+            "cider_scroll_collapse",
     };
 
     private static final int[] KEY_TYPES = new int[]{
@@ -360,6 +363,7 @@ public final class PatchSettingsPrefs {
             TYPE_BOOL,   // 99 cider_pages
             TYPE_BOOL,   // 100 cider_album_actions
             TYPE_BOOL,   // 101 cider_art_under_status
+            TYPE_BOOL,   // 102 cider_scroll_collapse
     };
 
     private static final class OverrideSnapshot {
