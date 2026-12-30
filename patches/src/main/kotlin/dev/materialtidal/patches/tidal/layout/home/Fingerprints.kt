@@ -318,3 +318,17 @@ internal object HomeScreenUpdateFingerprint : Fingerprint(
     definingClass = "Lcom/tidal/android/feature/home/ui/HomeScreenViewModel\$collectHomeScreenUpdate\$2;",
     name = "invokeSuspend",
 )
+
+internal object GridCardModuleRowFingerprint : Fingerprint(
+    returnType = "V",
+    filters = listOf(
+        string("com.tidal.android.dynamicpages.ui.composables.gridcard.GridCardModuleRow (GridCardModuleRow.kt:48)"),
+    ),
+)
+
+internal object HorizontalListWithContextModuleRowFingerprint : Fingerprint(
+    returnType = "V",
+    filters = listOf(
+        string("com.tidal.android.dynamicpages.ui.composables.horizontallist.HorizontalListWithContextModuleRow (HorizontalListWithContextModuleRow.kt:10)"),
+    ),
+)

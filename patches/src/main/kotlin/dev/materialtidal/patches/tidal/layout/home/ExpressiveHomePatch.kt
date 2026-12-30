@@ -2376,6 +2376,8 @@ val expressiveHomePatch = patch(
 
         setCiderType("rowType", HorizontalListModuleRowFingerprint.matchSingle().method.parameterTypes[1].toString())
         setCiderType("listType", CompactGridCardModuleRowFingerprint.matchSingle().method.parameterTypes[1].toString())
+        setCiderType("gridType", GridCardModuleRowFingerprint.matchSingle().method.parameterTypes[1].toString())
+        setCiderType("contextRowType", HorizontalListWithContextModuleRowFingerprint.matchSingle().method.parameterTypes[1].toString())
         setCiderType("mixType", MixGridItemCellFingerprint.matchSingle().method.parameterTypes[2].toString())
 
         // What a section is drawn as

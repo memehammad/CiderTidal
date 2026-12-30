@@ -54,6 +54,14 @@ public final class CiderHome {
         return null;
     }
 
+    static String gridType() {
+        return null;
+    }
+
+    static String contextRowType() {
+        return null;
+    }
+
     static String mixType() {
         return null;
     }
@@ -102,10 +110,11 @@ public final class CiderHome {
     }
 
     private static boolean isMixRow(Object module) throws Exception {
-        if (!isType(module, rowType())) {
+        String name = isType(module, rowType()) ? "e" : isType(module, gridType()) ? "b" : null;
+        if (name == null) {
             return false;
         }
-        Object items = field(module, "e");
+        Object items = field(module, name);
         if (items instanceof Iterable) {
             for (Object item : (Iterable<?>) items) {
                 return isType(item, mixType());
@@ -114,16 +123,17 @@ public final class CiderHome {
         return false;
     }
 
-    // ---- "Recently played" as covers ----
+    // ---- Lists and two-column sections as rows of covers ----
 
     private static final int KEEP = 12;
     private static final Object[] FROM = new Object[KEEP];
     private static final Object[] TO = new Object[KEEP];
     private static int nextSlot;
 
-    /** What is drawn for a section: TIDAL's vertical list becomes a row of covers. */
+    /** What is drawn for a section: TIDAL's lists and two-column grids become a row of covers. */
     public static Object show(Object module) {
-        if (!isType(module, listType()) || !MaterialYouConfig.isCiderHomeTitles()) {
+        boolean grid = isType(module, gridType());
+        if (!grid && !isType(module, listType()) || !MaterialYouConfig.isCiderHomeTitles()) {
             return module;
         }
         for (int i = 0; i < KEEP; i++) {
@@ -133,7 +143,7 @@ public final class CiderHome {
         }
         Object row = module;
         try {
-            row = toRow(module);
+            row = grid ? gridToRow(module) : listToRow(module);
         } catch (Throwable t) {
             Log.w(TAG, "show", t);
         }
@@ -143,8 +153,56 @@ public final class CiderHome {
         return row;
     }
 
+    private static final String GRID_EVENT = "com.tidal.android.dynamicpages.ui.modules.gridcard.a$";
+
+    /** The row's event as the one the grid's own handler knows; same three values, other class. */
+    private static Object gridEvent(ClassLoader loader, Object event) throws Exception {
+        String text = event.toString();
+        String kind = text.startsWith("ContextMenu") ? "ContextMenu"
+                : text.startsWith("ViewItem") ? "ViewItem" : "ItemClicked";
+        for (String part : new String[]{"a", "b", "c"}) {
+            Object own = Class.forName(GRID_EVENT + part, true, loader)
+                    .getConstructor(String.class, String.class, String.class)
+                    .newInstance(field(event, "a"), field(event, "b"), field(event, "c"));
+            if (own.toString().startsWith(kind)) {
+                return own;
+            }
+        }
+        throw new ClassNotFoundException(kind);
+    }
+
     @SuppressWarnings({"unchecked", "rawtypes"})
-    private static Object toRow(Object list) throws Exception {
+    private static Object gridToRow(Object grid) throws Exception {
+        final ClassLoader loader = grid.getClass().getClassLoader();
+        final Object handler = field(grid, "f");
+        Object header = field(grid, "e");
+        // A section with a picture and a line above its title ("Because you like ...") keeps both
+        for (Constructor<?> c : Class.forName(header != null ? contextRowType() : rowType(), false, loader)
+                .getConstructors()) {
+            Class<?>[] p = c.getParameterTypes();
+            if (p.length != (header != null ? 7 : 9)) {
+                continue;
+            }
+            Object events = Proxy.newProxyInstance(loader, new Class<?>[]{p[header != null ? 2 : 7]},
+                    new Calls() {
+                        @Override
+                        Object call(Object[] a) throws Throwable {
+                            return callFunction(handler, gridEvent(loader, a[0]), a[1]);
+                        }
+                    });
+            if (header != null) {
+                return c.newInstance(header, field(grid, "g"), events, field(grid, "b"),
+                        field(grid, "a"), field(grid, "d"), field(grid, "c"));
+            }
+            return c.newInstance(field(grid, "a"), field(grid, "d"), null,
+                    Enum.valueOf((Class) p[3], "MEDIUM"), field(grid, "b"), field(grid, "c"),
+                    false, events, field(grid, "g"));
+        }
+        return grid;
+    }
+
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    private static Object listToRow(Object list) throws Exception {
         Class<?> row = Class.forName(rowType(), false, list.getClass().getClassLoader());
         for (Constructor<?> c : row.getConstructors()) {
             Class<?>[] p = c.getParameterTypes();
